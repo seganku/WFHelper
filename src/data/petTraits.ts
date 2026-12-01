@@ -7,6 +7,7 @@ interface PetTraitName {
   en: string;
   de: string;
   es?: string;
+  ja?: string;
   zh: string;
   ko?: string;
 }
