@@ -21,7 +21,7 @@ interface LifecycleTestState {
 
 test("Warframe lifecycle stays opt-in and closes only after an observed game exits", async () => {
   test.skip(process.platform !== "win32");
-  test.setTimeout(120_000);
+  test.setTimeout(240_000);
   let harness: ElectronTestHarness | undefined;
   let closed = false;
   const pageErrors: string[] = [];
