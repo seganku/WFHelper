@@ -910,6 +910,8 @@
   "detail.components": "Components",
   "detail.craftingTree": "Crafting Tree",
   "detail.dropSources": "Drop Sources",
+  "detail.equippedOn": "Equipped on ({count})",
+  "detail.equippedOnBuilds": "Builds",
   "detail.owned": "{owned}/{needed} owned",
   "detail.tradable": "Tradable",
   "detail.unknownComponent": "Unknown Component",

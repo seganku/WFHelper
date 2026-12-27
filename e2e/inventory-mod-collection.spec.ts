@@ -9,13 +9,35 @@ import {
 
 const SYNTH_DECONSTRUCT = "/Lotus/Upgrades/Mods/Sets/Synth/SentinelSynthDeconstructMod";
 const SERRATION = "/Lotus/Upgrades/Mods/Rifle/WeaponDamageAmountMod";
+const RHINO_PRIME = "/Lotus/Powersuits/Rhino/RhinoPrime";
+const ORTHOS_PRIME = "/Lotus/Weapons/Tenno/Melee/Polearms/PrimePolearmWeapon";
+const CUNNING = "/Lotus/Upgrades/Mods/OrokinChallenge/OrokinChallengeModCunning";
+const CUNNING_ID = "56d98fb106c56f106079481b";
+const BRATON_PRIME = "/Lotus/Weapons/Tenno/Rifle/BratonPrime";
 
 function inventory() {
   return {
-    Suits: [],
+    Suits: [
+      {
+        ItemType: RHINO_PRIME,
+        Configs: [{ Upgrades: [SERRATION] }, {}, { Upgrades: [SERRATION] }],
+      },
+    ],
+    LongGuns: [
+      { ItemType: BRATON_PRIME, Configs: [{ Upgrades: [CUNNING_ID] }, { Upgrades: [SERRATION] }] },
+    ],
+    Melee: [{ ItemType: ORTHOS_PRIME, Configs: [{ Upgrades: [CUNNING] }] }],
+    Upgrades: [
+      {
+        ItemType: CUNNING,
+        ItemId: { $oid: CUNNING_ID },
+        UpgradeFingerprint: JSON.stringify({ lvl: 5 }),
+      },
+    ],
     RawUpgrades: [
       { ItemType: SYNTH_DECONSTRUCT, ItemCount: 1 },
       { ItemType: SERRATION, ItemCount: 2 },
+      { ItemType: CUNNING, ItemCount: 1 },
     ],
   };
 }
@@ -86,7 +108,7 @@ test.describe("Inventory mod collection", () => {
     await showMods(page, { ownership: "owned" });
     await expect
       .poll(async () => (await visibleNames(page)).sort())
-      .toEqual(["Serration", "Synth Deconstruct"]);
+      .toEqual(["Cunning Drift", "Cunning Drift", "Serration", "Synth Deconstruct"]);
   });
 
   test("a set shows the whole set, owned or not, with progress", async ({
@@ -143,6 +165,57 @@ test.describe("Inventory mod collection", () => {
     await expect(page.locator(".detail-panel")).toContainText("Orb Vallis");
     await page.locator("[data-item-detail] .detail-close").click();
     await expect(detail).toHaveCount(0);
+  });
+
+  test("an equipped mod lists the gear holding it behind a button", async ({
+    browserName: _browserName,
+  }, testInfo) => {
+    const page = harness!.page;
+    await showMods(page, { ownership: "owned" });
+    const open = async (name: string) => {
+      const card = page.locator(".item-card").filter({ hasText: name });
+      await card.hover();
+      await card.locator(".expand-link").click();
+      await expect(page.locator("[data-item-detail]")).toBeVisible({ timeout: 15_000 });
+    };
+    const toggle = page.locator("[data-equipped-on-toggle]");
+
+    await open("Serration");
+    await expect(toggle).toHaveText("Equipped on (2)");
+    await toggle.click();
+    const rows = (kind: string) => page.locator(`[data-equipped-on-group="${kind}"] li`);
+    await expect(rows("warframes")).toHaveText(/Rhino Prime\s*A, C/);
+    await expect(rows("weapons")).toHaveText(/Braton Prime\s*B/);
+    await page.screenshot({ path: testInfo.outputPath("mod-equipped-on.png") });
+
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-equipped-on]")).toHaveCount(0);
+    await expect(toggle).toBeVisible();
+    await page.locator("[data-item-detail] .detail-close").click();
+
+    await open("Synth Deconstruct");
+    await expect(toggle).toHaveCount(0);
+    await page.locator("[data-item-detail] .detail-close").click();
+  });
+
+  test("the same mod at another rank lists only its own gear", async () => {
+    const page = harness!.page;
+    await showMods(page, { ownership: "owned" });
+    const cards = page.locator(".item-card").filter({ hasText: "Cunning Drift" });
+    await expect(cards).toHaveCount(2);
+    const seen: Record<string, string> = {};
+    for (const index of [0, 1]) {
+      await cards.nth(index).hover();
+      await cards.nth(index).locator(".expand-link").click();
+      await page.locator("[data-equipped-on-toggle]").click();
+      const rank = await page
+        .locator("[data-equipped-on-rank]")
+        .getAttribute("data-equipped-on-rank");
+      const rows = page.locator("[data-equipped-on] li span:first-child");
+      seen[rank ?? ""] = (await rows.allTextContents()).join("|");
+      await page.locator("[data-item-detail] .detail-close").click();
+    }
+    expect(seen).toEqual({ "0": "Orthos Prime", "5": "Braton Prime" });
   });
 
   test("list rows show a muted zero for missing mods", async ({

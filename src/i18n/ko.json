@@ -857,6 +857,8 @@
   "detail.components": "부품",
   "detail.craftingTree": "제작 트리",
   "detail.dropSources": "드롭 출처",
+  "detail.equippedOn": "장착된 곳 ({count})",
+  "detail.equippedOnBuilds": "모드 구성",
   "detail.owned": "{owned}/{needed} 보유",
   "detail.tradable": "거래 가능",
   "detail.unknownComponent": "알 수 없는 부품",

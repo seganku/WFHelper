@@ -819,6 +819,8 @@
   "detail.components": "Componentes",
   "detail.craftingTree": "Árbol de fabricación",
   "detail.dropSources": "Fuentes de botín",
+  "detail.equippedOn": "Equipado en ({count})",
+  "detail.equippedOnBuilds": "Configuraciones",
   "detail.owned": "{owned}/{needed} obtenidos",
   "detail.tradable": "Comerciable",
   "detail.unknownComponent": "Componente desconocido",

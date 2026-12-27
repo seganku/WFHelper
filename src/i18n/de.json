@@ -1262,6 +1262,8 @@
   "detail.components": "Komponenten",
   "detail.craftingTree": "Herstellungsbaum",
   "detail.dropSources": "Drop-Quellen",
+  "detail.equippedOn": "Ausgerüstet auf ({count})",
+  "detail.equippedOnBuilds": "Konfigurationen",
   "detail.owned": "{owned}/{needed} im Besitz",
   "detail.tradable": "Handelbar",
   "detail.unknownComponent": "Unbekannte Komponente",

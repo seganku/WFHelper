@@ -42,6 +42,8 @@
   } from "../lib/inventory/archonShards.js";
   import { archonShardsBySuit } from "../stores/archonShards.js";
   import { isUnownedRow } from "../lib/inventory/modCollection.js";
+  import { describeEquippedOn, usesAtRank } from "../lib/inventory/equippedOn.js";
+  import { equippedOnByMod } from "../stores/equippedOn.js";
   import { parsePetGenetics } from "../lib/inventory/petGenetics.js";
   import {
     inventorySafetyVerdicts,
@@ -53,6 +55,13 @@
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import type { SafetyClaim } from "../lib/inventory/safetyRules.js";
   import type { ComponentInfo, ItemDbEntry, ParsedItem } from "../types/inventory.js";
+
+  const EQUIPPED_ON_KEYS = {
+    warframes: "mastery.category.warframes",
+    weapons: "syndicates.category.weapons",
+    companions: "mastery.category.companions",
+    other: "syndicates.category.other",
+  } as const satisfies Record<string, MessageKey>;
 
   let priceKey: MessageKey | null = null;
   let priceParams: Record<string, string | number> | undefined;
@@ -67,6 +76,7 @@
 
   let selectedComp: ComponentInfo | null = null;
   let showCraftingTree = false;
+  let showEquippedOn = false;
   let lastItemKey = "";
   let pendingShowCraftingTree: boolean | null = null;
   let internalNavigation = false;
@@ -103,6 +113,10 @@
       ? dbEntry.buildsProduct
       : null;
   $: hasCraftingTree = !!treeRootKey;
+  // Only inventory rows are split by rank; opened from elsewhere, every copy counts.
+  $: equippedRank = item?.inventoryKey ? item.rank : null;
+  $: equippedOn = usesAtRank((itemKey && $equippedOnByMod.get(itemKey)) || [], equippedRank);
+  $: equippedOnGroups = showEquippedOn ? describeEquippedOn(equippedOn, $itemDb || {}) : [];
   // Only Warframes carry sockets, so an empty result also means "not a frame".
   $: shardCopies = itemKey ? ($archonShardsBySuit.get(itemKey) ?? []) : [];
   // Both maps key off the species PowerSuit, which is the companion row's key.
@@ -142,6 +156,7 @@
       navigationStack = [];
     }
     selectedComp = null;
+    showEquippedOn = false;
     showCraftingTree = pendingShowCraftingTree ?? false;
     // eslint-disable-next-line no-useless-assignment -- persists between reactive runs
     pendingShowCraftingTree = null;
@@ -172,6 +187,7 @@
   function resetState(): void {
     priceLoader.clear();
     selectedComp = null;
+    showEquippedOn = false;
     lastItemKey = "";
     navigationStack = [];
     pendingShowCraftingTree = null;
@@ -197,6 +213,7 @@
   function onModalClose() {
     if (selectedComp) closeCompPanel();
     else if (showCraftingTree) showCraftingTree = false;
+    else if (showEquippedOn) showEquippedOn = false;
     else close();
   }
 
@@ -256,6 +273,20 @@
           }}
         >
           {showCraftingTree ? $tr("detail.backToDetails") : $tr("detail.craftingTree")}
+        </button>
+      {/if}
+      {#if equippedOn.length > 0}
+        <button
+          type="button"
+          class="rounded border border-border-subtle bg-transparent px-2.5 py-0.5 text-xs text-text-secondary transition-colors duration-150 hover:bg-surface-hover hover:text-text-primary data-[active]:bg-surface-hover data-[active]:text-accent data-[active]:border-accent"
+          data-equipped-on-toggle
+          data-active={showEquippedOn || undefined}
+          aria-pressed={showEquippedOn}
+          on:click={() => (showEquippedOn = !showEquippedOn)}
+        >
+          {showEquippedOn
+            ? $tr("detail.backToDetails")
+            : $tr("detail.equippedOn", { count: equippedOn.length })}
         </button>
       {/if}
       {#if relicGroup}
@@ -350,131 +381,159 @@
         </div>
       </div>
 
-      <div class="detail-body">
-        {#if components.length > 0}
-          <div class="detail-section">
-            <h3>{$tr("detail.components")}</h3>
-            <div class="detail-components">
-              {#each components as comp}
-                {@const needed = comp.itemCount || 1}
-                {@const ownedCount = comp.built ?? comp.ownedCount ?? 0}
-                {@const countClass =
-                  ownedCount >= needed
-                    ? "text-success"
-                    : ownedCount > 0 || comp.blueprintHeld
-                      ? "text-warning"
-                      : "text-danger"}
-                <button
-                  type="button"
-                  class="-mx-1 flex w-full cursor-pointer appearance-none items-center justify-between gap-2 border-0 border-b border-dashed border-border-subtle bg-transparent px-1 py-1.5 text-left font-inherit text-inherit last:border-b-0 hover:rounded-[var(--radius-sm)] hover:bg-surface-hover hover:text-text-primary {selectedComp ===
-                  comp
-                    ? 'rounded-[var(--radius-sm)] bg-surface-selected'
-                    : ''}"
-                  aria-pressed={selectedComp === comp}
-                  on:click={() => selectComponent(comp)}
-                >
-                  <span class="comp-name">{itemLabel(comp) || $tr("common.unknown")}</span>
-                  <span
-                    class="comp-count {countClass}"
-                    title={comp.blueprintHeld ? $tr("common.blueprintOwnedNotBuilt") : undefined}
-                    >{ownedCount}/{needed}</span
-                  >
-                </button>
-              {/each}
+      {#if showEquippedOn}
+        <div class="detail-body" data-equipped-on>
+          {#if equippedRank !== null}
+            <div class="mb-2 text-xs text-text-muted" data-equipped-on-rank={equippedRank}>
+              {$tr("common.rank")}
+              {equippedRank}
             </div>
-          </div>
-        {/if}
-
-        {#if reservations.length > 0}
-          <div class="detail-section" data-reserved-section>
-            <h3>{$tr("inventory.safety.reservedTitle")}</h3>
-            <ul class="m-0 list-none p-0 text-sm text-text-secondary">
-              {#each reservations as reservation}
-                <li
-                  class="border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
-                  data-safety-rule={reservation.rule}
-                >
-                  <span class="flex items-center justify-between gap-2">
-                    <span>{$tr(reservation.reasonKey, reservation.params)}</span>
-                    <span class="comp-count text-warning">{reservation.quantity}</span>
-                  </span>
-                  {#each reservation.claims || [] as claim}
-                    <span
-                      class="block text-xs text-text-muted"
-                      data-safety-claim={claim.chain.join(" > ")}
-                    >
-                      {$tr("inventory.safety.claim", {
-                        chain: chainLabel(claim, $itemDb || {}),
-                        count: claim.copies,
-                      })}
-                    </span>
-                  {/each}
-                </li>
-              {/each}
-            </ul>
-          </div>
-        {/if}
-
-        {#if !unowned && shardCopies.length > 0}
-          <div class="detail-section" data-archon-slots>
-            <h3>{$tr("archon.title")}</h3>
-            {#each shardCopies as copy, copyIndex (copy.instanceId ?? copyIndex)}
-              {#if shardCopies.length > 1}
-                <div class="mt-1.5 text-xs font-semibold text-text-muted">
-                  {$tr("archon.copyLabel", { index: copyIndex + 1 })}
-                </div>
-              {/if}
+          {/if}
+          {#each equippedOnGroups as group (group.kind)}
+            <div class="detail-section" data-equipped-on-group={group.kind}>
+              <h3>{$tr(EQUIPPED_ON_KEYS[group.kind])}</h3>
               <ul class="m-0 list-none p-0 text-sm text-text-secondary">
-                {#each archonShardDisplaySlots(copy.slots) as slot (slot.index)}
+                {#each group.rows as row}
                   <li
-                    class="flex items-center gap-2 border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
+                    class="flex items-center justify-between gap-2 border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
                   >
-                    <ArchonShardPips slots={[slot]} showEmpty size="md" />
-                    <span class="w-32 shrink-0 text-xs">
-                      {#if slot.color}
-                        {slot.tauforged
-                          ? `${$tr(archonShardColorKey(slot.color))} · ${$tr("archon.tauforged")}`
-                          : $tr(archonShardColorKey(slot.color))}
-                      {:else if slot.filled}
-                        {$tr("common.unknown")}
-                      {:else}
-                        <span class="text-text-muted">{$tr("common.none")}</span>
-                      {/if}
-                    </span>
-                    <span class="text-xs text-text-muted">
-                      {archonShardUpgradeLabel(slot.upgradeType)}
-                    </span>
+                    <span>{itemLabel(row)}</span>
+                    <span class="comp-count" title={$tr("detail.equippedOnBuilds")}
+                      >{row.configs}</span
+                    >
                   </li>
                 {/each}
               </ul>
-            {/each}
-          </div>
-        {/if}
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div class="detail-body">
+          {#if components.length > 0}
+            <div class="detail-section">
+              <h3>{$tr("detail.components")}</h3>
+              <div class="detail-components">
+                {#each components as comp}
+                  {@const needed = comp.itemCount || 1}
+                  {@const ownedCount = comp.built ?? comp.ownedCount ?? 0}
+                  {@const countClass =
+                    ownedCount >= needed
+                      ? "text-success"
+                      : ownedCount > 0 || comp.blueprintHeld
+                        ? "text-warning"
+                        : "text-danger"}
+                  <button
+                    type="button"
+                    class="-mx-1 flex w-full cursor-pointer appearance-none items-center justify-between gap-2 border-0 border-b border-dashed border-border-subtle bg-transparent px-1 py-1.5 text-left font-inherit text-inherit last:border-b-0 hover:rounded-[var(--radius-sm)] hover:bg-surface-hover hover:text-text-primary {selectedComp ===
+                    comp
+                      ? 'rounded-[var(--radius-sm)] bg-surface-selected'
+                      : ''}"
+                    aria-pressed={selectedComp === comp}
+                    on:click={() => selectComponent(comp)}
+                  >
+                    <span class="comp-name">{itemLabel(comp) || $tr("common.unknown")}</span>
+                    <span
+                      class="comp-count {countClass}"
+                      title={comp.blueprintHeld ? $tr("common.blueprintOwnedNotBuilt") : undefined}
+                      >{ownedCount}/{needed}</span
+                    >
+                  </button>
+                {/each}
+              </div>
+            </div>
+          {/if}
 
-        {#if !unowned && (petSpecies.length > 0 || petPrints.length > 0)}
-          <div class="detail-section" data-pet-genetics data-pet-species={itemKey}>
-            <h3>{$tr("pet.title")}</h3>
-            <PetGenetics pets={petSpecies} prints={petPrints} locale={$locale} />
-          </div>
-        {/if}
+          {#if reservations.length > 0}
+            <div class="detail-section" data-reserved-section>
+              <h3>{$tr("inventory.safety.reservedTitle")}</h3>
+              <ul class="m-0 list-none p-0 text-sm text-text-secondary">
+                {#each reservations as reservation}
+                  <li
+                    class="border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
+                    data-safety-rule={reservation.rule}
+                  >
+                    <span class="flex items-center justify-between gap-2">
+                      <span>{$tr(reservation.reasonKey, reservation.params)}</span>
+                      <span class="comp-count text-warning">{reservation.quantity}</span>
+                    </span>
+                    {#each reservation.claims || [] as claim}
+                      <span
+                        class="block text-xs text-text-muted"
+                        data-safety-claim={claim.chain.join(" > ")}
+                      >
+                        {$tr("inventory.safety.claim", {
+                          chain: chainLabel(claim, $itemDb || {}),
+                          count: claim.copies,
+                        })}
+                      </span>
+                    {/each}
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
 
-        {#if (item.modularParts || []).length > 0}
-          <div class="detail-section">
-            <h3>{$tr("detail.components")}</h3>
-            <ul class="m-0 list-none p-0 text-sm text-text-secondary">
-              {#each item.modularParts || [] as part}
-                <li class="border-b border-dashed border-border-subtle py-1.5 last:border-b-0">
-                  {part}
-                </li>
+          {#if !unowned && shardCopies.length > 0}
+            <div class="detail-section" data-archon-slots>
+              <h3>{$tr("archon.title")}</h3>
+              {#each shardCopies as copy, copyIndex (copy.instanceId ?? copyIndex)}
+                {#if shardCopies.length > 1}
+                  <div class="mt-1.5 text-xs font-semibold text-text-muted">
+                    {$tr("archon.copyLabel", { index: copyIndex + 1 })}
+                  </div>
+                {/if}
+                <ul class="m-0 list-none p-0 text-sm text-text-secondary">
+                  {#each archonShardDisplaySlots(copy.slots) as slot (slot.index)}
+                    <li
+                      class="flex items-center gap-2 border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
+                    >
+                      <ArchonShardPips slots={[slot]} showEmpty size="md" />
+                      <span class="w-32 shrink-0 text-xs">
+                        {#if slot.color}
+                          {slot.tauforged
+                            ? `${$tr(archonShardColorKey(slot.color))} · ${$tr("archon.tauforged")}`
+                            : $tr(archonShardColorKey(slot.color))}
+                        {:else if slot.filled}
+                          {$tr("common.unknown")}
+                        {:else}
+                          <span class="text-text-muted">{$tr("common.none")}</span>
+                        {/if}
+                      </span>
+                      <span class="text-xs text-text-muted">
+                        {archonShardUpgradeLabel(slot.upgradeType)}
+                      </span>
+                    </li>
+                  {/each}
+                </ul>
               {/each}
-            </ul>
-          </div>
-        {/if}
+            </div>
+          {/if}
 
-        <DropsList drops={itemDrops} />
+          {#if !unowned && (petSpecies.length > 0 || petPrints.length > 0)}
+            <div class="detail-section" data-pet-genetics data-pet-species={itemKey}>
+              <h3>{$tr("pet.title")}</h3>
+              <PetGenetics pets={petSpecies} prints={petPrints} locale={$locale} />
+            </div>
+          {/if}
 
-        <MarketPrice text={priceText} slug={priceSlug} />
-      </div>
+          {#if (item.modularParts || []).length > 0}
+            <div class="detail-section">
+              <h3>{$tr("detail.components")}</h3>
+              <ul class="m-0 list-none p-0 text-sm text-text-secondary">
+                {#each item.modularParts || [] as part}
+                  <li class="border-b border-dashed border-border-subtle py-1.5 last:border-b-0">
+                    {part}
+                  </li>
+                {/each}
+              </ul>
+            </div>
+          {/if}
+
+          <DropsList drops={itemDrops} />
+
+          <MarketPrice text={priceText} slug={priceSlug} />
+        </div>
+      {/if}
     {/if}
 
     <svelte:fragment slot="sidePanel">

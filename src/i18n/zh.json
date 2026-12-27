@@ -903,6 +903,8 @@
   "detail.components": "部件",
   "detail.craftingTree": "制造树",
   "detail.dropSources": "掉落来源",
+  "detail.equippedOn": "已装备于（{count}）",
+  "detail.equippedOnBuilds": "配置",
   "detail.owned": "已拥有 {owned}/{needed}",
   "detail.tradable": "可交易",
   "detail.unknownComponent": "未知部件",
