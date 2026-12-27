@@ -1,9 +1,14 @@
 <script lang="ts">
+  import type { CycleAlertKey } from "../../../config/runtime/overlaySettings.js";
   import { tr } from "../../lib/i18n.js";
 
-  // Planet-cycle row: icon, state badge, time remaining, optional alert toggle.
-  type CycleAlertKey = "earth" | "cetus" | "vallis" | "cambion" | "duviri";
+  interface CycleAlertOption {
+    key: CycleAlertKey;
+    label?: string;
+    active: boolean;
+  }
 
+  // Planet-cycle row: icon, state badge, time remaining, optional alert toggles.
   export let name: string;
   export let iconSrc: string;
   export let stateLabel: string;
@@ -11,8 +16,7 @@
   export let nextLabel: string;
   export let time: string;
   export let urgent: boolean;
-  export let alertKey: CycleAlertKey | null = null;
-  export let alertOn = false;
+  export let alertOptions: CycleAlertOption[] = [];
   export let onToggleAlert: ((key: CycleAlertKey) => void) | null = null;
 </script>
 
@@ -36,7 +40,7 @@
     >
   </div>
 
-  <span class="flex shrink-0 items-center gap-1">
+  <span class="flex shrink-0 items-center gap-1.5">
     <span class="whitespace-nowrap text-xs text-text-secondary"
       >{$tr("world.nextLabelIn", { nextLabel })}</span
     >
@@ -45,44 +49,55 @@
       class:world-timer-urgent={urgent}>{time}</span
     >
 
-    {#if alertKey && onToggleAlert}
-      <button
-        class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-[var(--radius-md)]
-               border border-border bg-transparent p-0 text-text-muted opacity-35 cursor-pointer
-               transition-[opacity,background,color,border-color] duration-150
-               hover:opacity-80 hover:bg-surface-hover
-               data-[active]:opacity-100 data-[active]:text-warning
-               data-[active]:border-warning/40 data-[active]:bg-warning/10"
-        data-active={alertOn || undefined}
-        title={alertOn
-          ? $tr("world.disableNotification", { key: alertKey })
-          : $tr("world.enableNotification", { key: alertKey })}
-        on:click={() => onToggleAlert?.(alertKey)}
-        aria-pressed={alertOn}
-      >
-        {#if alertOn}
-          <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
-            <path
-              d="M8 1a5 5 0 0 0-5 5v2.586l-.707.707A1 1 0 0 0 3 11h10a1 1 0 0 0 .707-1.707L13 8.586V6a5 5 0 0 0-5-5zM6.5 14a1.5 1.5 0 0 0 3 0H6.5z"
-            />
-          </svg>
-        {:else}
-          <svg
-            viewBox="0 0 16 16"
-            width="12"
-            height="12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.3"
-            aria-hidden="true"
-          >
-            <path
-              d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5v2.586l-.707.707A1 1 0 0 0 3.5 11h9a1 1 0 0 0 .707-1.707L12.5 8.586V6a4.5 4.5 0 0 0-4.5-4.5z"
-            />
-            <path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" />
-          </svg>
-        {/if}
-      </button>
+    {#if alertOptions.length > 0 && onToggleAlert}
+      <span class="inline-flex shrink-0 items-center gap-1.5">
+        {#each alertOptions as option (option.key)}
+          <span class="inline-flex items-center gap-0.5">
+            {#if option.label}
+              <span class="whitespace-nowrap text-[11px] text-text-muted">{option.label}</span>
+            {/if}
+            <button
+              type="button"
+              class="inline-flex shrink-0 items-center justify-center w-5 h-5 rounded-[var(--radius-md)]
+                     border border-border bg-transparent p-0 text-text-muted opacity-35 cursor-pointer
+                     transition-[opacity,background,color,border-color] duration-150
+                     hover:opacity-80 hover:bg-surface-hover
+                     data-[active]:opacity-100 data-[active]:text-warning
+                     data-[active]:border-warning/40 data-[active]:bg-warning/10"
+              data-cycle-alert={option.key}
+              data-active={option.active || undefined}
+              title={option.active
+                ? $tr("world.disableNotification", { key: option.label ? `${name} ${option.label}` : name })
+                : $tr("world.enableNotification", { key: option.label ? `${name} ${option.label}` : name })}
+              on:click={() => onToggleAlert?.(option.key)}
+              aria-pressed={option.active}
+            >
+              {#if option.active}
+                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                  <path
+                    d="M8 1a5 5 0 0 0-5 5v2.586l-.707.707A1 1 0 0 0 3 11h10a1 1 0 0 0 .707-1.707L13 8.586V6a5 5 0 0 0-5-5zM6.5 14a1.5 1.5 0 0 0 3 0H6.5z"
+                  />
+                </svg>
+              {:else}
+                <svg
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.3"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M8 1.5a4.5 4.5 0 0 0-4.5 4.5v2.586l-.707.707A1 1 0 0 0 3.5 11h9a1 1 0 0 0 .707-1.707L12.5 8.586V6a4.5 4.5 0 0 0-4.5-4.5z"
+                  />
+                  <path d="M6.5 13.5a1.5 1.5 0 0 0 3 0" />
+                </svg>
+              {/if}
+            </button>
+          </span>
+        {/each}
+      </span>
     {/if}
   </span>
 </div>

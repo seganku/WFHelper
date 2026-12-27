@@ -6,12 +6,16 @@ import type { RewardOverlayLayout } from "../shared/rewardOverlayLayout";
 import type { OverlayLayout, OverlayLayoutKind } from "../shared/overlayLayout";
 
 interface CycleAlerts {
-  earth: boolean;
-  cetus: boolean;
-  vallis: boolean;
-  cambion: boolean;
+  cetusDay: boolean;
+  cetusNight: boolean;
+  vallisWarm: boolean;
+  vallisCold: boolean;
+  cambionFass: boolean;
+  cambionVome: boolean;
   duviri: boolean;
 }
+
+export type CycleAlertKey = keyof CycleAlerts;
 
 export interface FissureAlert {
   id: string;
@@ -156,10 +160,12 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   rivenRescanHotkey: "F6",
   worldNotificationsEnabled: true,
   cycleAlerts: Object.freeze({
-    earth: false,
-    cetus: false,
-    vallis: false,
-    cambion: false,
+    cetusDay: false,
+    cetusNight: false,
+    vallisWarm: false,
+    vallisCold: false,
+    cambionFass: false,
+    cambionVome: false,
     duviri: false,
   }),
   cycleAlertMinutesBefore: 3,

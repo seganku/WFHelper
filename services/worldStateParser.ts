@@ -35,11 +35,9 @@ const log = withScope("worldStateParser");
 const FETCH_URLS = WORLD_STATE_CONFIG.fetchUrls;
 const ORACLE_WORLDSTATE_URL = WORLD_STATE_CONFIG.oracleWorldStateUrl;
 const ORACLE_BOUNTY_CYCLE_URL = WORLD_STATE_CONFIG.oracleBountyCycleUrl;
-const EARTH_CYCLE_URL = WORLD_STATE_CONFIG.earthCycleUrl;
 const WARFRAMESTAT_BASE_URL = WORLD_STATE_CONFIG.warframestatBaseUrl;
 const FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.fetchTimeoutMs;
 const CYCLE_FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.cycleFetchTimeoutMs;
-const EARTH_CYCLE_FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.earthCycleFetchTimeoutMs;
 
 // Orb Vallis constants - from browse.wf live.ts updateVallis()
 const VALLIS_EPOCH_MS = new Date(WORLD_STATE_CONFIG.vallisEpochIso).getTime();
@@ -422,50 +420,6 @@ function computeDuviriMoodCycle(nowMs: number = Date.now()): {
     expiry: new Date(moodEnd).toISOString(),
     nextState,
   };
-}
-
-async function fetchEarthCycle(): Promise<{
-  isDay: boolean;
-  timeLeft: string;
-  expiry: string;
-} | null> {
-  try {
-    const data = (await fetchJsonWithTimeout(
-      EARTH_CYCLE_URL,
-      EARTH_CYCLE_FETCH_TIMEOUT_MS,
-    )) as Record<string, unknown>;
-    const earthData = (
-      data && typeof data.earthCycle === "object" ? data.earthCycle : data
-    ) as Record<string, unknown> | null;
-
-    const expiryIsoRaw = typeof earthData?.expiry === "string" ? earthData.expiry : null;
-    const expiryMs = expiryIsoRaw ? Date.parse(expiryIsoRaw) : Number.NaN;
-    if (!Number.isFinite(expiryMs)) {
-      throw new Error("earth cycle missing expiry");
-    }
-
-    let isDay: boolean | null = null;
-    if (typeof earthData?.isDay === "boolean") {
-      isDay = earthData.isDay;
-    } else {
-      const state = String(earthData?.state || earthData?.timeOfDay || "").toLowerCase();
-      if (state === "day") isDay = true;
-      if (state === "night") isDay = false;
-    }
-
-    if (typeof isDay !== "boolean") {
-      throw new Error("earth cycle missing state");
-    }
-
-    return {
-      isDay,
-      timeLeft: typeof earthData?.timeLeft === "string" ? earthData.timeLeft : "",
-      expiry: new Date(expiryMs).toISOString(),
-    };
-  } catch (err) {
-    log.warn("[WorldState] earth cycle fetch failed:", normalizeErrorMessage(err));
-    return null;
-  }
 }
 
 const CIRCUIT_CATEGORIES: ReadonlyArray<[string, string]> = [
@@ -888,13 +842,12 @@ async function fetchAndComputeCycles(
   const vallisCycle = computeVallisCycle(nowMs);
   const duviriMood = computeDuviriMoodCycle(nowMs);
 
-  // Fetch oracle bounty-cycle, earth cycle and Circuit choices in parallel
-  const [oracleResult, earthResult, duviriChoicesResult] = await Promise.allSettled([
+  // Fetch oracle bounty-cycle and Circuit choices in parallel
+  const [oracleResult, duviriChoicesResult] = await Promise.allSettled([
     fetchJsonWithTimeout(
       ORACLE_BOUNTY_CYCLE_URL,
       CYCLE_FETCH_TIMEOUT_MS,
     ) as Promise<BountyCycleResponse>,
-    fetchEarthCycle(),
     knownChoices.length > 0 ? Promise.resolve(knownChoices) : fetchDuviriChoices(),
   ]);
 
@@ -923,10 +876,10 @@ async function fetchAndComputeCycles(
     );
   }
 
-  let earthCycle = earthResult.status === "fulfilled" ? earthResult.value : null;
-  if (!earthCycle && cetusCycle) {
-    earthCycle = { isDay: cetusCycle.isDay, timeLeft: "", expiry: cetusCycle.expiry };
-  }
+  // Grineer Forest nodes now share the Plains of Eidolon / Cetus day-night cycle.
+  const earthCycle = cetusCycle
+    ? { isDay: cetusCycle.isDay, timeLeft: cetusCycle.timeLeft ?? "", expiry: cetusCycle.expiry }
+    : null;
 
   return {
     earthCycle,
