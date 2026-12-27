@@ -33,7 +33,8 @@
   import ArchonShardPips from "../components/archon/ArchonShardPips.svelte";
   import PetGenetics from "../components/inventory/PetGenetics.svelte";
   import BaroLastSeen from "../components/world/BaroLastSeen.svelte";
-  import { loadBaroHistory } from "../stores/baro.js";
+  import { baroLastSeen, loadBaroHistory } from "../stores/baro.js";
+  import { worldData } from "../stores/world.js";
   import {
     archonShardColorKey,
     archonShardDisplaySlots,
@@ -79,6 +80,15 @@
 
   $: itemKey = item?.uniqueName || item?.internalName || "";
   $: if (itemKey) void loadBaroHistory();
+  $: voidTrader = $worldData?.voidTrader;
+  $: voidTraderActivation = Date.parse(voidTrader?.activation ?? "");
+  $: hasBaroRecord =
+    !!itemKey &&
+    ($baroLastSeen.has(itemKey) ||
+      (voidTrader?.inventory?.some((entry) => entry.uniqueName === itemKey) === true &&
+        Number.isFinite(voidTraderActivation) &&
+        voidTraderActivation > 0 &&
+        voidTraderActivation <= Date.now()));
   $: dbEntry = itemKey ? ($itemDb || {})[itemKey] : null;
   $: relicGroup = detailedRelicFor($relicDb, itemKey);
   $: itemDrops = item
@@ -328,10 +338,12 @@
               </button>
             {/if}
           </div>
-          <div class="mt-2 flex flex-wrap items-center gap-2">
-            <span class="text-xs text-text-muted">{$tr("marketAlerts.kindBaro")}:</span>
-            <BaroLastSeen uniqueName={itemKey} />
-          </div>
+          {#if hasBaroRecord}
+            <div class="mt-2 flex flex-wrap items-center gap-2">
+              <span class="text-xs text-text-muted">{$tr("marketAlerts.kindBaro")}:</span>
+              <BaroLastSeen uniqueName={itemKey} />
+            </div>
+          {/if}
           {#if item.description}
             <div class="detail-desc detail-desc-header">{item.description}</div>
           {/if}
