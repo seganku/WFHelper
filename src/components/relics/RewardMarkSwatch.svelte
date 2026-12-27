@@ -3,6 +3,8 @@
 
   /** "held" draws the solid green box, "notNeeded" the dashed one, null the plain one. */
   export let mark: RewardMark = null;
+  /** Emphasizes a uniquely matched reward in the search results using warning styling. */
+  export let highlighted = false;
   /** "icon" wraps a reward image on a relic card; "key" is the empty chip in the legend. */
   export let size: "icon" | "key" = "icon";
   export let cls = "";
@@ -16,7 +18,9 @@
   class:key={size === "key"}
   class:owned={mark === "held"}
   class:notNeeded={mark === "notNeeded"}
+  class:highlighted
   data-reward-mark={mark ?? undefined}
+  data-reward-highlighted={highlighted ? "true" : undefined}
   {title}
   aria-hidden={size === "key" ? "true" : undefined}
 >
@@ -56,5 +60,9 @@
   }
   .reward-mark.notNeeded :global(img) {
     opacity: 0.72;
+  }
+  .reward-mark.highlighted {
+    outline: 2px solid var(--warning);
+    outline-offset: 1px;
   }
 </style>

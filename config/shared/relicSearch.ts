@@ -55,34 +55,131 @@ function stripPrimeBlueprintWords(value: string): string {
     .trim();
 }
 
+function addNormalizedTerms(terms: Set<string>, value: string | null | undefined): void {
+  if (!value || typeof value !== "string") return;
+
+  const normalized = normalizeRelicSearchText(value);
+  if (!normalized) return;
+  terms.add(normalized);
+
+  const stripped = stripPrimeBlueprintWords(value);
+  if (stripped) terms.add(stripped);
+}
+
+function collectRewardSearchTerms(reward: RelicSearchReward): string[] {
+  const terms = new Set<string>();
+  addNormalizedTerms(terms, reward.name);
+  if (reward.urlName) {
+    addNormalizedTerms(terms, reward.urlName.replace(/_/g, " "));
+  }
+  return [...terms];
+}
+
 function collectRelicSearchTerms(group: RelicSearchGroup): string[] {
   const terms = new Set<string>();
 
-  const addTerm = (value: string | null | undefined): void => {
-    if (!value || typeof value !== "string") return;
-
-    const normalized = normalizeRelicSearchText(value);
-    if (!normalized) return;
-    terms.add(normalized);
-
-    const stripped = stripPrimeBlueprintWords(value);
-    if (stripped) terms.add(stripped);
-  };
-
-  addTerm(group.name);
-  addTerm(`${group.tier ?? ""} ${group.code ?? ""}`);
+  addNormalizedTerms(terms, group.name);
+  addNormalizedTerms(terms, `${group.tier ?? ""} ${group.code ?? ""}`);
 
   for (const qualityData of Object.values(group.qualities || {})) {
     if (!qualityData) continue;
     for (const reward of qualityData.rewards || []) {
-      addTerm(reward.name);
-      if (reward.urlName) {
-        addTerm(reward.urlName.replace(/_/g, " "));
+      for (const term of collectRewardSearchTerms(reward)) {
+        terms.add(term);
       }
     }
   }
 
   return [...terms];
+}
+
+function termsMatchQuery(
+  terms: readonly string[],
+  normalizedQuery: string,
+  compactQuery: string,
+  queryTokens: readonly string[],
+): boolean {
+  for (const term of terms) {
+    if (term.includes(normalizedQuery)) return true;
+    if (compactQuery && compactRelicSearchText(term).includes(compactQuery)) return true;
+
+    if (queryTokens.length > 1) {
+      const termTokenSet = new Set(tokenizeRelicSearchText(term));
+      if (queryTokens.every((token) => termTokenSet.has(token))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+/** Canonical key identifying a distinct relic reward across relics and qualities. */
+export function relicSearchRewardKey(reward: RelicSearchReward): string {
+  if (typeof reward.urlName === "string" && reward.urlName.trim()) {
+    return normalizeRelicSearchText(reward.urlName.replace(/_/g, " "));
+  }
+  if (typeof reward.name === "string" && reward.name.trim()) {
+    return normalizeRelicSearchText(reward.name);
+  }
+  return "";
+}
+
+/** Returns the single reward key matched by `query` across `groups`, or `null`
+ *  when the query is empty, matches only relic names, or matches multiple items. */
+export function resolveUniqueRelicRewardSearchKey(
+  groups: Iterable<RelicSearchGroup>,
+  query: string,
+  qualityLabels?: Partial<Record<RelicQuality, string>>,
+): string | null {
+  const split = splitQualityTokens(query, qualityLabels);
+  const effectiveQuery = split.qualities.length > 0 ? split.rest : query;
+  const normalizedQuery = normalizeRelicSearchText(effectiveQuery);
+  if (!normalizedQuery) return null;
+
+  const compactQuery = compactRelicSearchText(effectiveQuery);
+  const queryTokens = tokenizeRelicSearchText(effectiveQuery);
+  const seenKeys = new Set<string>();
+  const exactMatches = new Set<string>();
+  const prefixMatches = new Set<string>();
+  const substringMatches = new Set<string>();
+
+  for (const group of groups) {
+    for (const qualityData of Object.values(group.qualities || {})) {
+      for (const reward of qualityData?.rewards || []) {
+        const key = relicSearchRewardKey(reward);
+        if (!key || seenKeys.has(key)) continue;
+        seenKeys.add(key);
+
+        const terms = collectRewardSearchTerms(reward);
+        if (
+          terms.some(
+            (term) =>
+              term === normalizedQuery ||
+              (compactQuery.length > 0 && compactRelicSearchText(term) === compactQuery),
+          )
+        ) {
+          exactMatches.add(key);
+        } else if (
+          terms.some(
+            (term) =>
+              term.startsWith(normalizedQuery) ||
+              (compactQuery.length > 0 && compactRelicSearchText(term).startsWith(compactQuery)),
+          )
+        ) {
+          prefixMatches.add(key);
+        } else if (termsMatchQuery(terms, normalizedQuery, compactQuery, queryTokens)) {
+          substringMatches.add(key);
+        }
+      }
+    }
+  }
+
+  if (exactMatches.size === 1) return [...exactMatches][0];
+  if (exactMatches.size > 1) return null;
+  if (prefixMatches.size === 1) return [...prefixMatches][0];
+  if (prefixMatches.size > 1) return null;
+  if (substringMatches.size === 1) return [...substringMatches][0];
+  return null;
 }
 
 /** Pulls refinement words ("radiant", or the localised label) out of a query so
@@ -125,20 +222,7 @@ export function relicGroupMatchesSearch(
   const compactQuery = compactRelicSearchText(effectiveQuery);
   const queryTokens = tokenizeRelicSearchText(effectiveQuery);
   const terms = collectRelicSearchTerms(group);
-
-  for (const term of terms) {
-    if (term.includes(normalizedQuery)) return true;
-    if (compactQuery && compactRelicSearchText(term).includes(compactQuery)) return true;
-
-    if (queryTokens.length > 1) {
-      const termTokenSet = new Set(tokenizeRelicSearchText(term));
-      if (queryTokens.every((token) => termTokenSet.has(token))) {
-        return true;
-      }
-    }
-  }
-
-  return false;
+  return termsMatchQuery(terms, normalizedQuery, compactQuery, queryTokens);
 }
 
 export function relicGroupHasMatchingReward<R extends RelicSearchReward>(

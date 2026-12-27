@@ -88,6 +88,7 @@
     type RelicPlannerFilters,
   } from "../../config/shared/relicPlannerView.js";
   import { sortRelicRewards } from "../../config/shared/relicRewardOrder.js";
+  import { resolveUniqueRelicRewardSearchKey } from "../../config/shared/relicSearch.js";
   import type { RelicGroup, RelicQuality, RelicReward } from "../types/relics.js";
   import type {
     RelicOwnershipMode,
@@ -425,6 +426,14 @@
           varziaKeys ?? new Set(),
         )
       : null;
+
+  $: highlightedRewardKey = $relicDb
+    ? resolveUniqueRelicRewardSearchKey(
+        Object.values($relicDb.groups),
+        $relicViewState.search,
+        QUALITY_LABELS,
+      )
+    : null;
 
   // $relicEvRevision / $priceCacheRevision are listed as args (and ignored by the function) only so Svelte re-runs this.
   $: rows = computeFilteredRelicRows(
@@ -789,6 +798,7 @@
               {selectedOwned}
               {selected}
               {rewardIcons}
+              {highlightedRewardKey}
               {ownedCount}
               {rewardMark}
               {rewardIconSrc}
