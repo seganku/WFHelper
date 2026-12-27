@@ -38,6 +38,8 @@ interface RunOptions {
   heartbeat?: { revision: string; ageSeconds: number; pid?: number | "holder" };
   /** Another process holds the watcher's mutex this many seconds. */
   holdMutexSeconds?: number;
+  /** Wait until the watcher logs that it is waiting on the lock before counting down holdMutexSeconds. */
+  releaseAfterWait?: boolean;
   /** The holder runs a script file named warframe-watcher.ps1 with this config path on
    *  its command line, as a real watcher does. Otherwise it is a plain script. */
   holderIsWatcher?: boolean;
@@ -70,6 +72,7 @@ function holdMutex(
   configPath: string,
   seconds: number,
   asWatcher: boolean,
+  waitForLog?: string,
 ): { pid: number; stop: () => void } {
   const ready = path.join(dir, "holder-ready");
   const holderDir = asWatcher ? path.join(dir, "holder-bin") : dir;
@@ -78,12 +81,29 @@ function holdMutex(
   fs.writeFileSync(
     holder,
     String.raw`
-param([Parameter(Mandatory = $true)][string]$ConfigPath, [string]$Ready, [int]$Seconds)
+param([Parameter(Mandatory = $true)][string]$ConfigPath, [string]$Ready, [int]$Seconds, [string]$WaitForLog = '')
 $hash = [Security.Cryptography.SHA256]::Create()
 $key = [BitConverter]::ToString($hash.ComputeHash([Text.Encoding]::UTF8.GetBytes([IO.Path]::GetFullPath($ConfigPath)))).Replace('-', '')
 $mutex = New-Object Threading.Mutex($false, "Local\WFHelperWarframeWatcher-$key")
 [void]$mutex.WaitOne()
 [IO.File]::WriteAllText($Ready, 'ready')
+if ($WaitForLog) {
+    $deadline = [DateTime]::UtcNow.AddSeconds(25)
+    while ([DateTime]::UtcNow -lt $deadline) {
+        try {
+            if ([IO.File]::Exists($WaitForLog)) {
+                $share = [IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete
+                $stream = New-Object IO.FileStream($WaitForLog, [IO.FileMode]::Open, [IO.FileAccess]::Read, $share)
+                try {
+                    $reader = New-Object IO.StreamReader($stream)
+                    $text = $reader.ReadToEnd()
+                } finally { $stream.Dispose() }
+                if ($text -like '*another watcher holds the lock*') { break }
+            }
+        } catch { }
+        [Threading.Thread]::Sleep(50)
+    }
+}
 [Threading.Thread]::Sleep($Seconds * 1000)
 $mutex.ReleaseMutex()
 `,
@@ -103,6 +123,7 @@ $mutex.ReleaseMutex()
       ready,
       "-Seconds",
       String(seconds),
+      ...(waitForLog ? ["-WaitForLog", waitForLog] : []),
     ],
     { windowsHide: true, stdio: "ignore" },
   );
@@ -151,6 +172,7 @@ function runWatcher(scene: string, options: RunOptions = {}): WatcherRun {
         configPath,
         options.holdMutexSeconds,
         options.holderIsWatcher ?? false,
+        options.releaseAfterWait ? path.join(logDir, "warframe-watcher.log") : undefined,
       );
     }
     if (options.heartbeat) {
@@ -495,16 +517,22 @@ describe("packaged PowerShell watcher behavior", () => {
     ["a retiring older revision", { revision: "older", ageSeconds: 5 }],
     ["a silent holder", { revision: "fixture", ageSeconds: 300 }],
     ["a holder without a heartbeat", undefined],
-  ])("takes the lock over from %s", (_name, heartbeat) => {
-    const result = runWatcher("absent-app", {
-      holdMutexSeconds: 3,
-      ...(heartbeat ? { heartbeat } : {}),
-    });
-    expect(result.status).toBe(0);
-    expect(result.log).toContain("took over the lock");
-    expect(result.launches).toHaveLength(1);
-    expect(result.elapsedMs).toBeGreaterThan(2000);
-  });
+  ])(
+    "takes the lock over from %s",
+    (_name, heartbeat) => {
+      const result = runWatcher("absent-app", {
+        holdMutexSeconds: 2,
+        releaseAfterWait: true,
+        timeoutMs: 30_000,
+        ...(heartbeat ? { heartbeat } : {}),
+      });
+      expect(result.status).toBe(0);
+      expect(result.log).toContain("took over the lock");
+      expect(result.launches).toHaveLength(1);
+      expect(result.elapsedMs).toBeGreaterThan(2000);
+    },
+    35_000,
+  );
 
   windowsTest(
     "stops a stuck watcher of this config and takes over from it",
