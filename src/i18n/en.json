@@ -2040,6 +2040,8 @@
   "inventory.value.minPlatHint": "Skips items whose warframe.market 48h average sale price is below this price. Items with no price yet are still counted.",
   "inventory.value.minPlatOff": "Off",
   "inventory.value.minPlatOption": "At least {value} platinum per item",
+  "inventory.arcanes.safeToSell": "Safe to sell",
+  "inventory.arcanes.safeToSellHint": "Shows duplicate arcanes where you already own a Rank 5 copy. Excludes your Rank 5 and any equipped Rank 5 copies.",
   "inventory.safety.reason.locked": "Locked by you",
   "inventory.safety.reason.builtEquipment": "Built equipment, rank-bound",
   "inventory.safety.reason.untradable": "Not tradable",

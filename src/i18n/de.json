@@ -2020,6 +2020,8 @@
   "inventory.value.minPlatHint": "Überspringt Gegenstände, deren warframe.market-48h-Durchschnittsverkaufspreis unter diesem Preis liegt. Gegenstände ohne Preis werden weiterhin gezählt.",
   "inventory.value.minPlatOff": "Aus",
   "inventory.value.minPlatOption": "Mindestens {value} Platinum pro Gegenstand",
+  "inventory.arcanes.safeToSell": "Sicher verkaufbar",
+  "inventory.arcanes.safeToSellHint": "Zeigt doppelte Arkana, von denen du bereits ein Rang-5-Exemplar besitzt. Dein Rang-5-Exemplar und ausgerüstete Rang-5-Kopien werden ausgeblendet.",
   "inventory.safety.reason.locked": "Von dir gesperrt",
   "inventory.safety.reason.builtEquipment": "Gebaute Ausrüstung, durch Rang gebunden",
   "inventory.safety.reason.untradable": "Nicht handelbar",

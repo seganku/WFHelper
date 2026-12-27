@@ -1935,6 +1935,8 @@
   "inventory.value.minPlatHint": "warframe.market 48시간 평균 판매가가 이 가격보다 낮은 아이템은 제외합니다. 아직 가격이 없는 아이템은 계속 집계됩니다.",
   "inventory.value.minPlatOff": "끄기",
   "inventory.value.minPlatOption": "아이템당 최소 {value} 플래티넘",
+  "inventory.arcanes.safeToSell": "판매 안전",
+  "inventory.arcanes.safeToSellHint": "이미 랭크 5를 보유한 아케인의 중복만 표시합니다. 보유 중인 랭크 5 및 장착된 랭크 5는 제외됩니다.",
   "inventory.safety.reason.locked": "직접 잠금",
   "inventory.safety.reason.builtEquipment": "제작된 장비 (랭크 귀속)",
   "inventory.safety.reason.untradable": "거래 불가",

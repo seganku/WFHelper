@@ -214,6 +214,7 @@ export function parseInventory(
     if (modular && modular.partNames.length > 0) nextItem.modularParts = modular.partNames;
     if (favorite !== undefined) nextItem.favorite = favorite;
     if (inferredEquipped !== undefined) nextItem.equipped = inferredEquipped;
+    if (inferredEquipped === true) nextItem.equippedCount = amount;
     if (equippedIn.length > 0) nextItem.equippedIn = equippedIn;
 
     const existing = itemMap.get(instanceKey);
@@ -233,6 +234,10 @@ export function parseInventory(
     const mergedEquipped = mergeOptionalBoolean(existing.equipped, nextItem.equipped);
     if (mergedEquipped !== undefined) {
       existing.equipped = mergedEquipped;
+    }
+    const mergedEquippedCount = (existing.equippedCount || 0) + (nextItem.equippedCount || 0);
+    if (mergedEquippedCount > 0) {
+      existing.equippedCount = mergedEquippedCount;
     }
     const mergedEquippedIn = mergeEquipContexts(existing.equippedIn, nextItem.equippedIn);
     if (mergedEquippedIn) {

@@ -17,10 +17,22 @@
     /** Per-unit platinum floor applied to both figures; 0 is off. */
     minPlatinum: number;
     onSelectMinPlatinum: (minPlatinum: number) => void;
+    showArcaneSafeToSell?: boolean;
+    arcaneSafeToSell?: boolean;
+    onToggleArcaneSafeToSell?: (enabled: boolean) => void;
   }
 
-  let { inView, inventory, allTradables, onSelectScope, minPlatinum, onSelectMinPlatinum }: Props =
-    $props();
+  let {
+    inView,
+    inventory,
+    allTradables,
+    onSelectScope,
+    minPlatinum,
+    onSelectMinPlatinum,
+    showArcaneSafeToSell = false,
+    arcaneSafeToSell = false,
+    onToggleArcaneSafeToSell,
+  }: Props = $props();
 
   const PLAT_ICON = PLATINUM_ICON_URL;
   const DUCAT_ICON = STAT_ICON_URLS.ducatsDelta;
@@ -140,5 +152,23 @@
         </button>
       {/each}
     </div>
+
+    {#if showArcaneSafeToSell}
+      <label
+        class="inline-flex min-h-7 cursor-pointer select-none items-center gap-1.5 rounded-[var(--radius-md)] border px-2.5 text-xs font-medium transition-colors {arcaneSafeToSell
+          ? 'border-accent/60 bg-accent/15 text-text-primary'
+          : 'border-border bg-bg-surface text-text-secondary hover:text-text-primary'}"
+        title={$tr("inventory.arcanes.safeToSellHint")}
+        data-arcane-safe-to-sell
+      >
+        <input
+          type="checkbox"
+          class="cursor-pointer accent-[var(--accent)]"
+          checked={arcaneSafeToSell}
+          onchange={(e) => onToggleArcaneSafeToSell?.(e.currentTarget.checked)}
+        />
+        <span>{$tr("inventory.arcanes.safeToSell")}</span>
+      </label>
+    {/if}
   </div>
 {/if}

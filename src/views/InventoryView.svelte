@@ -53,6 +53,7 @@
   import { ensureMarketOrdersLoaded } from "../lib/marketOrdersSync.js";
   import { attachPartMasteryFlags, buildPartMasteryResolver } from "../lib/parentMastery.js";
   import { foundryClaimableProducts } from "../lib/inventory/foundryResources.js";
+  import { filterSafeToSellArcanes } from "../lib/inventory/arcaneSafeToSell.js";
   import { relicDb } from "../stores/relics.js";
   import InventoryHeader from "../components/inventory/InventoryHeader.svelte";
   import InventoryGrid from "../components/inventory/InventoryGrid.svelte";
@@ -235,6 +236,7 @@
   /** Last ticked row; shift-click extends the selection from here. */
   let selectionAnchor: string | null = null;
   let orderBookPanelOpen = false;
+  let arcaneSafeToSell = false;
   const FILTERS = INVENTORY_FILTERS;
   const inventoryFilters = sharedFilters("inventory");
 
@@ -672,7 +674,9 @@
       ? sortedTabItems.filter((item) => enabledSetCategories.has(setCategoryFor(item, $itemDb)))
       : showsModCollection
         ? sortedTabItems.filter((item) => matchesModFilters(item, $itemDb, modFilters))
-        : sortedTabItems;
+        : filter === "arcanes" && arcaneSafeToSell
+          ? filterSafeToSellArcanes(sortedTabItems, tabItems)
+          : sortedTabItems;
   $: visibleItems =
     $devMode && missingIconsOnly
       ? filtered.filter((item) => inventoryCardShowsPlaceholder(item, $placeholderIcons))
@@ -836,6 +840,9 @@
           onSelectScope={setValueScope}
           minPlatinum={$inventoryValueMinPlatinum}
           onSelectMinPlatinum={setValueMinPlatinum}
+          showArcaneSafeToSell={filter === "arcanes"}
+          {arcaneSafeToSell}
+          onToggleArcaneSafeToSell={(enabled) => (arcaneSafeToSell = enabled)}
         />
       {:else if sectionId === "inventory.selectionBar"}
         <InventorySelectionBar

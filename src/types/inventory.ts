@@ -195,6 +195,7 @@ export interface ParsedItem extends MarketAcquisition {
   inventoryGroup?: InventoryGroup;
   favorite?: boolean;
   equipped?: boolean;
+  equippedCount?: number;
   equippedIn?: string[];
   leveledUp?: boolean;
   debugReason?: string;
