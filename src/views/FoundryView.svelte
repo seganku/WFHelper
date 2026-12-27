@@ -329,7 +329,8 @@
   }
 
   function ingredientName(un: string): string {
-    return $itemDb[un]?.name ?? un.split("/").pop() ?? un;
+    const db = $itemDb[un];
+    return db?.displayName ?? db?.name ?? un.split("/").pop() ?? un;
   }
   function ingredientImage(un: string): string | null {
     return ($itemDb[un]?.imageUrl as string | null) ?? null;
