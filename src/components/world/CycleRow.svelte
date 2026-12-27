@@ -67,13 +67,23 @@
               data-cycle-alert={option.key}
               data-active={option.active || undefined}
               title={option.active
-                ? $tr("world.disableNotification", { key: option.label ? `${name} ${option.label}` : name })
-                : $tr("world.enableNotification", { key: option.label ? `${name} ${option.label}` : name })}
+                ? $tr("world.disableNotification", {
+                    key: option.label ? `${name} ${option.label}` : name,
+                  })
+                : $tr("world.enableNotification", {
+                    key: option.label ? `${name} ${option.label}` : name,
+                  })}
               on:click={() => onToggleAlert?.(option.key)}
               aria-pressed={option.active}
             >
               {#if option.active}
-                <svg viewBox="0 0 16 16" width="12" height="12" fill="currentColor" aria-hidden="true">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="12"
+                  height="12"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
                   <path
                     d="M8 1a5 5 0 0 0-5 5v2.586l-.707.707A1 1 0 0 0 3 11h10a1 1 0 0 0 .707-1.707L13 8.586V6a5 5 0 0 0-5-5zM6.5 14a1.5 1.5 0 0 0 3 0H6.5z"
                   />

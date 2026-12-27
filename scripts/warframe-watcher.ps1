@@ -88,14 +88,26 @@ function Test-AppRunning($Config) {
 # The regression scripts run a stand-in Warframe.x64.exe from the temp folder; it is not the game.
 function Get-TempRoots {
     $roots = New-Object Collections.Generic.List[string]
+    $addRoot = {
+        param([string]$PathValue)
+        if (-not $PathValue) { return }
+        $normalized = $PathValue.TrimEnd('\', '/') + '\'
+        foreach ($existing in $roots) {
+            if ([String]::Equals($existing, $normalized, [StringComparison]::OrdinalIgnoreCase)) { return }
+        }
+        $roots.Add($normalized)
+    }
     try {
-        $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\', '/') + '\'
-        $roots.Add($temp)
+        $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+        & $addRoot $temp
         try {
-            $long = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($temp).Path.TrimEnd('\', '/') + '\'
-            if (-not $roots.Contains($long)) { $roots.Add($long) }
+            $folder = (New-Object -ComObject Scripting.FileSystemObject).GetFolder($temp)
+            & $addRoot $folder.Path
+            & $addRoot $folder.ShortPath
         } catch { }
     } catch { }
+    & $addRoot $env:TEMP
+    & $addRoot $env:TMP
     return $roots
 }
 
@@ -233,7 +245,14 @@ function Test-WatcherProcess([int]$ProcessId) {
     if ($line.IndexOf('warframe-watcher.ps1', [StringComparison]::OrdinalIgnoreCase) -lt 0) {
         return @{ verified = $false; reason = 'its command line does not name warframe-watcher.ps1' }
     }
-    if ($line.IndexOf($configFile, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+    $matchesConfig = $line.IndexOf($configFile, [StringComparison]::OrdinalIgnoreCase) -ge 0
+    if (-not $matchesConfig -and $line -match '(?i)-ConfigPath\s+(?:"([^"]+)"|''([^'']+)''|(\S+))') {
+        $candidateConfig = if ($Matches[1]) { $Matches[1] } elseif ($Matches[2]) { $Matches[2] } else { $Matches[3] }
+        try {
+            $matchesConfig = [String]::Equals([IO.Path]::GetFullPath($candidateConfig), $configFile, [StringComparison]::OrdinalIgnoreCase)
+        } catch { }
+    }
+    if (-not $matchesConfig) {
         return @{ verified = $false; reason = 'its command line does not name this config file' }
     }
     return @{ verified = $true; reason = '' }

@@ -19,9 +19,9 @@ function makeArcane(
 
 describe("arcaneBaseKey", () => {
   it("strips ranked instance suffixes and prefers uniqueName", () => {
-    expect(
-      arcaneBaseKey({ internalName: "/Lotus/Upgrades/CosmeticEnhancers/Energize#r5m5" }),
-    ).toBe("/Lotus/Upgrades/CosmeticEnhancers/Energize");
+    expect(arcaneBaseKey({ internalName: "/Lotus/Upgrades/CosmeticEnhancers/Energize#r5m5" })).toBe(
+      "/Lotus/Upgrades/CosmeticEnhancers/Energize",
+    );
     expect(
       arcaneBaseKey({
         internalName: "Energize#r0m5",

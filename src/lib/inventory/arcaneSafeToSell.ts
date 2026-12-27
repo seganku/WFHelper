@@ -11,7 +11,9 @@ export interface ArcaneSafeToSellItem {
 }
 
 /** Strips any ranked-instance suffix (`#r<rank>m<max>`) so all ranks of an arcane share one key. */
-export function arcaneBaseKey(item: Pick<ArcaneSafeToSellItem, "internalName" | "uniqueName">): string {
+export function arcaneBaseKey(
+  item: Pick<ArcaneSafeToSellItem, "internalName" | "uniqueName">,
+): string {
   return item.uniqueName || item.internalName.replace(/#r\d+m\d+$/, "");
 }
 
