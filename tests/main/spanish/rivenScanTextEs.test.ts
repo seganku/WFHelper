@@ -1,13 +1,22 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   looksLikeWholeStatLine,
   parseRivenStats,
   type RivenParseDiagnostics,
 } from "../../../ipc/overlay/rivenScanText";
+import { setGameLocale } from "../../../services/gameLocale";
 import { statNameToTag } from "../../../services/rivenData";
 
 describe("parseRivenStats (Spanish Warframe OCR)", () => {
+  beforeEach(() => {
+    setGameLocale("es");
+  });
+
+  afterEach(() => {
+    setGameLocale("en");
+  });
+
   it("parses the real Javlok Visi-acriada PaddleOCR dump with wrapped lines and noise", () => {
     const raw = [
       "Javlok Visi-acriada",
@@ -189,5 +198,11 @@ describe("parseRivenStats (Spanish Warframe OCR)", () => {
   it("ignores clipped Spanish qualifiers in looksLikeWholeStatLine", () => {
     expect(looksLikeWholeStatLine("(x2 para arcos)")).toBe(false);
     expect(looksLikeWholeStatLine("x2 para ataques pesados)")).toBe(false);
+  });
+
+  it("skips Spanish translation and qualifier checks when game language is not Spanish", () => {
+    setGameLocale("en");
+    expect(parseRivenStats("Phenmor Vexi-zeticon\n+165.8% de daño")).toEqual([]);
+    expect(looksLikeWholeStatLine("(x2 para arcos)")).toBe(true);
   });
 });
