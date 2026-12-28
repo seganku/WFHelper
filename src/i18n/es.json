@@ -1401,7 +1401,7 @@
   "settings.creditCommunity": "Comunidad",
   "settings.creditGameData": "Datos e imágenes del juego",
   "settings.creditIcons": "Iconos de objetos",
-  "settings.creditInventorySnapshots": "Instantáneas del inventario",
+  "settings.creditInventorySnapshots": "Lógica de instantáneas del inventario",
   "settings.creditItemDropData": "Datos de objetos y botín",
   "settings.creditPrices": "Precios y pedidos",
   "settings.creditRelicData": "Datos de reliquias",

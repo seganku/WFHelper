@@ -1520,7 +1520,7 @@
   "settings.creditGameData": "游戏数据与图片",
   "settings.creditGameDataValue": "DE Public Export",
   "settings.creditIcons": "物品图标",
-  "settings.creditInventorySnapshots": "库存快照",
+  "settings.creditInventorySnapshots": "库存快照逻辑",
   "settings.creditItemDropData": "物品与掉落数据",
   "settings.creditPrices": "价格与订单",
   "settings.creditRelicData": "遗物数据",

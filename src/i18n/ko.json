@@ -1436,7 +1436,7 @@
   "settings.creditCommunityValue": "디스코드",
   "settings.creditGameData": "게임 데이터 및 이미지",
   "settings.creditIcons": "아이템 아이콘",
-  "settings.creditInventorySnapshots": "인벤토리 스냅샷",
+  "settings.creditInventorySnapshots": "인벤토리 스냅샷 로직",
   "settings.creditItemDropData": "아이템 및 드롭 데이터",
   "settings.creditPrices": "가격 및 주문",
   "settings.creditRelicData": "성유물 데이터",

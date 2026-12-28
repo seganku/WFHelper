@@ -1,12 +1,8 @@
 <script lang="ts">
-  import {
-    itemImageFirstSource,
-    shouldRetryItemImageFallback,
-    shouldStartWithItemImageFallback,
-  } from "../lib/inventory/cardImage.js";
+  import { buildItemImageCandidates } from "../lib/inventory/cardImage.js";
   import { clearPlaceholderIcon, reportPlaceholderIcon } from "../stores/devMode.js";
   import { tr } from "../lib/i18n.js";
-  import { deImageFallbacks } from "../lib/deImageFallback.js";
+  import { deImageFallbacks, wikiImageFallbacks } from "../lib/deImageFallback.js";
 
   export let src: string | null = null;
   export let alt = "";
@@ -16,61 +12,46 @@
   // Second-chance source (e.g. DE artwork when the mirrored WFM thumb 404s).
   export let fallbackSrc: string | null = null;
 
-  let lastSrc: string | null = null;
-  let lastFailedFallback: string | null = null;
+  let lastPrimaryKey: string | null = null;
+  let candidateIndex = 0;
   let failed = false;
-  let useFormaFallback = false;
-  let useFallbackSrc = false;
 
   const imageBase = "h-auto w-auto object-contain [image-rendering:auto]";
   const placeholderBase = "flex h-12 w-12 items-center justify-center text-text-muted opacity-30";
   const placeholderIconBase = "h-full w-full";
 
-  $: formaSrc = itemImageFirstSource(null, alt);
-  $: firstSrc = itemImageFirstSource(src, alt);
-  $: if (src !== lastSrc) {
-    // eslint-disable-next-line no-useless-assignment -- guard: lastSrc prevents re-firing until src changes again
-    lastSrc = src;
-    lastFailedFallback = null;
+  $: primaryKey = `${src ?? ""}\0${fallbackSrc ?? ""}\0${auditKey ?? ""}\0${alt}`;
+  $: if (primaryKey !== lastPrimaryKey) {
+    // eslint-disable-next-line no-useless-assignment -- guard: lastPrimaryKey prevents resetting until the item changes
+    lastPrimaryKey = primaryKey;
+    candidateIndex = 0;
     failed = false;
-    useFormaFallback = false;
-    useFallbackSrc = false;
   }
-  // A caller's own fallback wins; otherwise DE's copy of an item texture the mirror lacks.
-  $: secondSrc = fallbackSrc ?? (src ? ($deImageFallbacks.get(src) ?? null) : null);
-  $: if (
-    shouldStartWithItemImageFallback(firstSrc, secondSrc, failed, useFallbackSrc) ||
-    shouldRetryItemImageFallback(failed, src, secondSrc, lastFailedFallback)
-  ) {
-    useFallbackSrc = true;
+  $: candidates = buildItemImageCandidates({
+    src,
+    fallbackSrc,
+    alt,
+    auditKey,
+    deFallbacks: $deImageFallbacks,
+    wikiFallbacks: $wikiImageFallbacks,
+  });
+  $: if (failed && candidates.length > candidateIndex + 1) {
+    candidateIndex += 1;
     failed = false;
     const key = auditKey || alt;
     if (key) clearPlaceholderIcon(key);
   }
-  $: effectiveSrc = useFallbackSrc ? secondSrc : useFormaFallback ? formaSrc : firstSrc;
+  $: effectiveSrc = !failed ? (candidates[candidateIndex] ?? null) : null;
 
   $: mergedImageClass = `${imageBase} ${cls}`.trim();
   $: mergedPlaceholderClass = `${placeholderBase} ${cls}`.trim();
 
-  function onError(event: Event): void {
-    const img = event.currentTarget as HTMLImageElement | null;
-    if (
-      formaSrc &&
-      !useFormaFallback &&
-      !useFallbackSrc &&
-      img &&
-      !img.src.endsWith("Forma.webp")
-    ) {
-      useFormaFallback = true;
-      failed = false;
-      return;
-    }
-    if (secondSrc && !useFallbackSrc && secondSrc !== src) {
-      useFallbackSrc = true;
+  function onError(): void {
+    if (candidateIndex + 1 < candidates.length) {
+      candidateIndex += 1;
       return;
     }
 
-    if (useFallbackSrc) lastFailedFallback = secondSrc;
     failed = true;
     const key = auditKey || alt;
     if (key) reportPlaceholderIcon(key);

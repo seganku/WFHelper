@@ -1,57 +1,95 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildItemImageCandidates,
   itemImageFirstSource,
-  shouldRetryItemImageFallback,
-  shouldStartWithItemImageFallback,
 } from "../../../src/lib/inventory/cardImage.js";
 
-describe("shouldStartWithItemImageFallback", () => {
-  it("starts with the fallback when there is no primary image", () => {
-    const firstSrc = itemImageFirstSource(null, "Serration");
-    expect(shouldStartWithItemImageFallback(firstSrc, "fallback", false, false)).toBe(true);
+const EMPTY_DE = new Map<string, string>();
+const EMPTY_WIKI = { byUrl: new Map<string, string>(), byName: new Map<string, string>() };
+
+describe("buildItemImageCandidates", () => {
+  it("starts with fallbackSrc when there is no primary image", () => {
+    expect(
+      buildItemImageCandidates({
+        src: null,
+        fallbackSrc: "fallback",
+        alt: "Serration",
+        deFallbacks: EMPTY_DE,
+        wikiFallbacks: EMPTY_WIKI,
+      }),
+    ).toEqual(["fallback"]);
   });
 
-  it("leaves the primary and Forma sources first in line", () => {
-    for (const firstSrc of ["primary", itemImageFirstSource(null, "Aura Forma")]) {
-      expect(shouldStartWithItemImageFallback(firstSrc, "fallback", false, false)).toBe(false);
-    }
+  it("keeps primary and Forma sources ahead of fallbackSrc", () => {
+    const formaUrl = itemImageFirstSource(null, "Aura Forma");
+    expect(formaUrl).toBeTruthy();
+
+    expect(
+      buildItemImageCandidates({
+        src: "primary",
+        fallbackSrc: "fallback",
+        alt: "Serration",
+        deFallbacks: EMPTY_DE,
+        wikiFallbacks: EMPTY_WIKI,
+      }),
+    ).toEqual(["primary", "fallback"]);
+
+    expect(
+      buildItemImageCandidates({
+        src: null,
+        fallbackSrc: "fallback",
+        alt: "Aura Forma",
+        deFallbacks: EMPTY_DE,
+        wikiFallbacks: EMPTY_WIKI,
+      }),
+    ).toEqual([formaUrl, "fallback"]);
   });
 
-  it("requires an available fallback and no active or failed attempt", () => {
-    expect(shouldStartWithItemImageFallback(null, null, false, false)).toBe(false);
-    expect(shouldStartWithItemImageFallback(null, "fallback", false, true)).toBe(false);
-    expect(shouldStartWithItemImageFallback(null, "fallback", true, false)).toBe(false);
-  });
-});
-
-describe("shouldRetryItemImageFallback", () => {
-  it("tries a fallback that arrives after the primary image failed", () => {
-    expect(shouldRetryItemImageFallback(true, "primary", "late", null)).toBe(true);
-  });
-
-  it("tries a replacement after a previous fallback failed", () => {
-    expect(shouldRetryItemImageFallback(true, "primary", "new", "old")).toBe(true);
+  it("deduplicates when fallbackSrc equals src", () => {
+    expect(
+      buildItemImageCandidates({
+        src: "primary",
+        fallbackSrc: "primary",
+        alt: "Serration",
+        deFallbacks: EMPTY_DE,
+        wikiFallbacks: EMPTY_WIKI,
+      }),
+    ).toEqual(["primary"]);
   });
 
-  it("does not retry the same failed fallback", () => {
-    expect(shouldRetryItemImageFallback(true, "primary", "old", "old")).toBe(false);
+  it("appends late-arriving Wiki and DE fallbacks after fallbackSrc", () => {
+    const initial = buildItemImageCandidates({
+      src: "primary",
+      fallbackSrc: "fallback",
+      alt: "Serration",
+      deFallbacks: EMPTY_DE,
+      wikiFallbacks: EMPTY_WIKI,
+    });
+    const updated = buildItemImageCandidates({
+      src: "primary",
+      fallbackSrc: "fallback",
+      alt: "Serration",
+      deFallbacks: new Map([["fallback", "de-cdn"]]),
+      wikiFallbacks: {
+        byUrl: new Map([["fallback", "wiki-url"]]),
+        byName: new Map([["serration", "wiki-url"]]),
+      },
+    });
+    expect(initial).toEqual(["primary", "fallback"]);
+    expect(updated).toEqual(["primary", "fallback", "wiki-url", "de-cdn"]);
+    expect(updated.length).toBeGreaterThan(initial.length);
   });
 
-  it("only retries a different fallback when there was no primary image", () => {
-    expect(shouldRetryItemImageFallback(true, null, "old", "old")).toBe(false);
-    expect(shouldRetryItemImageFallback(true, null, "new", "old")).toBe(true);
-  });
-
-  it("does not retry the primary URL as a fallback", () => {
-    expect(shouldRetryItemImageFallback(true, "primary", "primary", null)).toBe(false);
-  });
-
-  it("stays failed when the fallback disappears", () => {
-    expect(shouldRetryItemImageFallback(true, "primary", null, "old")).toBe(false);
-  });
-
-  it("leaves a working image alone", () => {
-    expect(shouldRetryItemImageFallback(false, "primary", "late", null)).toBe(false);
+  it("returns an empty list when no primary, Forma, DE, or Wiki URL exists", () => {
+    expect(
+      buildItemImageCandidates({
+        src: null,
+        fallbackSrc: null,
+        alt: "Serration",
+        deFallbacks: EMPTY_DE,
+        wikiFallbacks: EMPTY_WIKI,
+      }),
+    ).toEqual([]);
   });
 });
