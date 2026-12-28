@@ -6,7 +6,7 @@
   import ThemedSelect from "../ThemedSelect.svelte";
   // Aliased: a store named `tr` makes svelte-check flag every <tr> row as a lowercase component.
   import { locale, tr as t } from "../../lib/i18n.js";
-  import { formatNamedDate, type DateFormatOrder } from "../../lib/dateFormat.js";
+  import { formatDate, type DateFormatOrder } from "../../lib/dateFormat.js";
   import { dateFormat } from "../../stores/preferences.js";
   import type { MessageKey } from "../../lib/i18n.js";
   import {
@@ -85,8 +85,8 @@
     };
   });
 
-  function dayLabel(iso: string, loc: string, order: DateFormatOrder): string {
-    return formatNamedDate(iso, order, loc, { year: true }) || iso;
+  function dayLabel(iso: string, order: DateFormatOrder): string {
+    return formatDate(iso, order) || iso;
   }
 
   function typeTone(type: TradeType): string {
@@ -163,7 +163,7 @@
                 data-analysis-row={event.id}
               >
                 <td class="whitespace-nowrap px-2 py-1.5 text-xs tabular-nums text-text-muted">
-                  {dayLabel(event.date, $locale, $dateFormat)}
+                  {dayLabel(event.date, $dateFormat)}
                 </td>
                 <td class="whitespace-nowrap px-2 py-1.5 text-xs {typeTone(event.type)}">
                   {$t(TYPE_KEYS[event.type])}
