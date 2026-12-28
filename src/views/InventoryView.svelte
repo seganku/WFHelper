@@ -54,6 +54,8 @@
   import { attachPartMasteryFlags, buildPartMasteryResolver } from "../lib/parentMastery.js";
   import { foundryClaimableProducts } from "../lib/inventory/foundryResources.js";
   import { filterSafeToSellArcanes } from "../lib/inventory/arcaneSafeToSell.js";
+  import { filterSafeToSellMods } from "../lib/inventory/modSafeToSell.js";
+  import { safeToList } from "../lib/inventory/safetyRules.js";
   import { relicDb } from "../stores/relics.js";
   import InventoryHeader from "../components/inventory/InventoryHeader.svelte";
   import InventoryGrid from "../components/inventory/InventoryGrid.svelte";
@@ -133,7 +135,11 @@
     showUnownedInventory,
   } from "../stores/preferences.js";
   import { activeItem, activeRelic } from "../stores/modals.js";
-  import { inventorySafetyContext, inventorySafetyVerdicts } from "../stores/inventorySafety.js";
+  import {
+    inventorySafetyContext,
+    inventorySafetyVerdicts,
+    verdictFor,
+  } from "../stores/inventorySafety.js";
   import {
     bulkSellOpen,
     clearSelection,
@@ -236,7 +242,59 @@
   /** Last ticked row; shift-click extends the selection from here. */
   let selectionAnchor: string | null = null;
   let orderBookPanelOpen = false;
-  let arcaneSafeToSell = false;
+  const SAFE_TO_SELL_TABS: ReadonlySet<InventoryFilterTab> = new Set([
+    "everything",
+    "all_parts",
+    "mods",
+    "arcanes",
+    "full_sets",
+  ]);
+  let safeToSell = false;
+
+  function safetyVerdictFor(item: InventoryViewItem) {
+    return verdictFor(item, $inventorySafetyVerdicts) ?? safeToList(item, $inventorySafetyContext);
+  }
+
+  function applySafeToSell(
+    items: InventoryViewItem[],
+    allTabItems: InventoryViewItem[],
+    activeTab: InventoryFilterTab,
+  ): InventoryViewItem[] {
+    if (activeTab === "arcanes") {
+      return filterSafeToSellArcanes(items, allTabItems);
+    }
+    if (activeTab === "mods") {
+      return filterSafeToSellMods(items, allTabItems, safetyVerdictFor);
+    }
+    if (activeTab === "all_parts" || activeTab === "full_sets") {
+      return items.filter((item) => safetyVerdictFor(item).safe > 0);
+    }
+    if (activeTab === "everything") {
+      const allArcanes = allTabItems.filter((item) => item.inventoryGroup === "arcanes");
+      const allMods = allTabItems.filter((item) => item.inventoryGroup === "mods");
+      const result: InventoryViewItem[] = [];
+      for (const item of items) {
+        if (item.inventoryGroup === "arcanes") {
+          result.push(...filterSafeToSellArcanes([item], allArcanes));
+        } else if (item.inventoryGroup === "mods") {
+          result.push(...filterSafeToSellMods([item], allMods, safetyVerdictFor));
+        } else if (safetyVerdictFor(item).safe > 0) {
+          result.push(item);
+        }
+      }
+      return result;
+    }
+    return items;
+  }
+
+  $: safeToSellHint =
+    filter === "arcanes"
+      ? $tr("inventory.arcanes.safeToSellHint")
+      : filter === "mods"
+        ? $tr("inventory.mods.safeToSellHint")
+        : filter === "all_parts" || filter === "full_sets"
+          ? $tr("inventory.parts.safeToSellHint")
+          : $tr("inventory.safeToSellHint");
   const FILTERS = INVENTORY_FILTERS;
   const inventoryFilters = sharedFilters("inventory");
 
@@ -662,21 +720,19 @@
     $masteryData,
     foundryClaimableProducts($foundryData, Date.now()),
   );
-  $: masteredTabItems = attachPartMasteryFlags(
-    searchableTabItems,
-    partMastery,
-    $inventorySafetyVerdicts,
-  );
+  $: masteredTabItems = attachPartMasteryFlags(searchableTabItems, partMastery);
   $: effectiveFilters = effectiveInventoryFilters($inventoryFilters, $showUnownedInventory);
   $: sortedTabItems = applySharedFiltersAndSort(masteredTabItems, effectiveFilters);
-  $: filtered =
+  $: tabFilteredItems =
     filter === "full_sets" && hiddenSetCategories.length > 0
       ? sortedTabItems.filter((item) => enabledSetCategories.has(setCategoryFor(item, $itemDb)))
       : showsModCollection
         ? sortedTabItems.filter((item) => matchesModFilters(item, $itemDb, modFilters))
-        : filter === "arcanes" && arcaneSafeToSell
-          ? filterSafeToSellArcanes(sortedTabItems, tabItems)
-          : sortedTabItems;
+        : sortedTabItems;
+  $: filtered =
+    safeToSell && SAFE_TO_SELL_TABS.has(filter)
+      ? applySafeToSell(tabFilteredItems, tabItems, filter)
+      : tabFilteredItems;
   $: visibleItems =
     $devMode && missingIconsOnly
       ? filtered.filter((item) => inventoryCardShowsPlaceholder(item, $placeholderIcons))
@@ -776,7 +832,6 @@
     let active = 0;
     if (state.orderPlaced !== "all") active++;
     if (state.mastered !== "all") active++;
-    if (state.spares !== "all") active++;
     if (state.vaulted !== "all") active++;
     if (state.partType !== "all") active++;
     if (state.favorite !== "all") active++;
@@ -840,9 +895,10 @@
           onSelectScope={setValueScope}
           minPlatinum={$inventoryValueMinPlatinum}
           onSelectMinPlatinum={setValueMinPlatinum}
-          showArcaneSafeToSell={filter === "arcanes"}
-          {arcaneSafeToSell}
-          onToggleArcaneSafeToSell={(enabled) => (arcaneSafeToSell = enabled)}
+          showSafeToSell={SAFE_TO_SELL_TABS.has(filter)}
+          {safeToSell}
+          {safeToSellHint}
+          onToggleSafeToSell={(enabled) => (safeToSell = enabled)}
         />
       {:else if sectionId === "inventory.selectionBar"}
         <InventorySelectionBar

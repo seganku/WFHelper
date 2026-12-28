@@ -180,7 +180,6 @@
       | "owned"
       | "orderPlaced"
       | "mastered"
-      | "spares"
       | "vaulted"
       | "favorite"
       | "equipped"
@@ -319,19 +318,6 @@
                 class="filter-tab"
                 class:active={state.mastered === mode}
                 on:click={() => setYesNoFilter("mastered", mode)}>{label}</button
-              >
-            {/each}
-          </div>
-        </div>
-      {:else if id === "spares"}
-        <div class="shared-chip-group" title={$tr("filters.sparesHint")}>
-          <span class="shared-chip-label">{$tr("filters.spares")}</span>
-          <div class="filter-tabs">
-            {#each YES_NO_OPTIONS as [mode, label]}
-              <button
-                class="filter-tab"
-                class:active={state.spares === mode}
-                on:click={() => setYesNoFilter("spares", mode)}>{label}</button
               >
             {/each}
           </div>

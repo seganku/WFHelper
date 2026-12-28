@@ -72,7 +72,6 @@ interface FilterableItem {
   orderPlaced?: boolean;
   /** Both undefined when nothing masterable needs the item (mods, resources). */
   parentMastered?: boolean;
-  spare?: boolean;
   vaulted?: boolean;
   owned?: boolean;
   currentlyOwned?: boolean;
@@ -237,7 +236,6 @@ export function matchesSharedFilters(item: FilterableItem, filters: SharedFilter
   if (filters.mastered !== "all" && item.parentMastered !== (filters.mastered === "yes")) {
     return false;
   }
-  if (filters.spares !== "all" && item.spare !== (filters.spares === "yes")) return false;
   if (!matchesYesNo(filters.vaulted, item.vaulted)) return false;
   if (!matchesPartType(item, filters.partType)) return false;
   if (!matchesYesNo(filters.favorite, item.favorite)) return false;
@@ -331,7 +329,6 @@ export const FILTER_CONTROL_IDS: readonly FilterControlId[] = [
   "sort",
   "orderPlaced",
   "mastered",
-  "spares",
   "vaultedChips",
   "partType",
   "favorite",
@@ -371,7 +368,6 @@ export const FILTER_CONTROL_FIELDS: Record<FilterControlId, readonly (keyof Shar
     sort: ["sortBy", "sortDirection"],
     orderPlaced: ["orderPlaced"],
     mastered: ["mastered"],
-    spares: ["spares"],
     vaultedChips: ["vaulted"],
     partType: ["partType"],
     favorite: ["favorite"],
@@ -392,7 +388,6 @@ export const FILTER_CONTROL_LABEL_KEYS: Record<FilterControlId, MessageKey> = {
   sort: "common.sort",
   orderPlaced: "filters.orderPlaced",
   mastered: "common.mastered",
-  spares: "filters.spares",
   vaultedChips: "common.vaulted",
   partType: "filters.partTypeTitle",
   favorite: "filters.favoriteTitle",
@@ -412,7 +407,6 @@ export const FILTER_CONTROL_SUPPORT: Record<FilterScope, readonly FilterControlI
     "sort",
     "orderPlaced",
     "mastered",
-    "spares",
     "vaultedChips",
     "partType",
     "favorite",
