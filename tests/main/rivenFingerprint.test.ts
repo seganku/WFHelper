@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { decodeAllRivens } from "../../services/rivenFingerprint";
+import { isMultiplierTag } from "../../services/rivenConstants";
 
 const MAX_ROLL_INT = 0x3fffffff;
 
@@ -228,5 +229,37 @@ describe("decodeAllRivens Update 45 IPS x1.5", () => {
       [85.5, 85.5],
       [116.5, 116.5],
     ]);
+  });
+
+  it("treats Initial Combo as a flat stat instead of a +1 multiplier", () => {
+    expect(isMultiplierTag("WeaponMeleeComboInitialBonusMod")).toBe(false);
+    expect(isMultiplierTag("WeaponFactionDamageGrineer")).toBe(true);
+    expect(isMultiplierTag("WeaponMeleeFactionDamageCorpus")).toBe(true);
+
+    const decoded = decodeAllRivens({
+      Upgrades: [
+        {
+          ItemType: "/Lotus/Upgrades/Mods/Randomized/PlayerMeleeWeaponRandomModRare",
+          ItemId: { $oid: "ccccccccccccccccccccccc1" },
+          UpgradeFingerprint: JSON.stringify({
+            compat: "/Lotus/Weapons/Tenno/Melee/Fist/FuraxWraith",
+            lim: 0,
+            lvlReq: 8,
+            lvl: 0,
+            rerolls: 0,
+            pol: "AP_ATTACK",
+            buffs: [
+              { Tag: "WeaponMeleeComboInitialBonusMod", Value: Math.round(MAX_ROLL_INT * 0.5) },
+            ],
+          }),
+        },
+      ],
+    }).unveiled[0];
+
+    const stat = decoded.stats[0];
+    expect(stat.tag).toBe("WeaponMeleeComboInitialBonusMod");
+    expect(stat.multiplier).toBe(false);
+    // Max-rank value must scale linearly by 9x from unranked (no +1 offset).
+    expect(stat.maxRankValue).toBeCloseTo(stat.displayValue * 9, 1);
   });
 });
