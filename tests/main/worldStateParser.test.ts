@@ -289,7 +289,7 @@ describe("worldStateParser.parseRaw", () => {
     ]);
   });
 
-  it("files Tau fissures the world state marks Hard under normal, as the game does", () => {
+  it("preserves isHard on Tau fissures marked Hard in the world state", () => {
     const now = Date.now();
     const parsed = parseRaw({
       ActiveMissions: [
@@ -300,7 +300,7 @@ describe("worldStateParser.parseRaw", () => {
     });
 
     expect(parsed.fissures.map((f) => [f.nodeId, f.isTau, f.isHard])).toEqual([
-      ["TauNode156", true, false],
+      ["TauNode156", true, true],
       ["TauNode155", true, false],
       ["SolNode310", false, true],
     ]);

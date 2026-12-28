@@ -275,13 +275,15 @@ export function buildFissureRows(
       if ((parseIsoDate(f.expiry)?.getTime() || 0) <= nowCoarseMs + FISSURE_EXPIRY_GUARD_MS) {
         return false;
       }
-      // Railjack = every Void Storm. Tau = Fornax and Perita, normal and Steel Path,
-      // which also stay in Normal/Steel/All like any node. Normal/Steel split
-      // standard fissures by isHard; "all" merges them, Void Storms excluded.
+      // Railjack = every Void Storm. Tau = Fornax and Perita (normal and Steel Path),
+      // shown only under Tau and All (excluded from Normal and Steel Path).
+      // Normal/Steel split standard non-Tau fissures by isHard; "all" merges standard
+      // and Tau fissures while keeping Void Storms in their own tab.
       if (mode === "railjack") return f.isStorm === true;
       if (mode === "tau") return f.isTau === true;
       if (f.isStorm === true) return false;
       if (mode === "all") return true;
+      if (f.isTau === true) return false;
       return mode === "steel" ? f.isHard === true : f.isHard !== true;
     })
     .sort((a, b) => {

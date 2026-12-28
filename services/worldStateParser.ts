@@ -1204,10 +1204,10 @@ export function parseRaw(raw: WorldStateRaw | null): Record<string, unknown> | n
       const mod = m.Modifier || "";
       const missionTypeRaw = m.MissionType || "";
       const nodeId = nodeIdOf(m.Node);
-      // The game lists every Tau fissure on the normal star chart, even ones the
-      // world state marks Hard; the Steel Path chart shows none there.
+      // Keep the world state's Hard flag on Tau fissures so Steel Path Tau
+      // fissures show their SP badge under the Tau and All tabs.
       const isTau = isTauNode(nodeId);
-      const isHard = !isTau && (m.Hard === true || mod.endsWith("Hard"));
+      const isHard = m.Hard === true || mod.endsWith("Hard");
       const expMs = Number(m.Expiry?.["$date"]?.["$numberLong"] || 0);
       return {
         expiry: expMs ? new Date(expMs).toISOString() : null,
