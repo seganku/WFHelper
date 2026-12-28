@@ -2918,7 +2918,7 @@
   "settings.notifyWhileFocusedHint": "Incluye los mensajes que envías.",
   "settings.soundTitle": "Sonido",
   "settings.tradesDesc": "Qué ocurre después de un comercio en el juego.",
-  "settings.tradeRepKeybindHint": "Da al otro jugador +1 de reputación en warframe.market tras una venta.",
+  "settings.tradeRepKeybindHint": "Da al otro jugador +1 de reputación en warframe.market tras un intercambio, incluso sin un anuncio coincidente.",
   "settings.notificationChannelsInfo": "Las notificaciones de comercio y de susurros incluyen el nombre en el juego del otro jugador.",
   "settings.itemListsTitle": "Listas de objetos",
   "settings.itemListsInfo": "Un plano permanece en los datos de tu inventario hasta que se reclama su fabricación en la Fundición.",

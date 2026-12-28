@@ -3008,7 +3008,7 @@
   "settings.notifyWhileFocusedHint": "自分が送ったメッセージも含みます。",
   "settings.soundTitle": "サウンド",
   "settings.tradesDesc": "ゲーム内の取引後の動作です。",
-  "settings.tradeRepKeybindHint": "販売後、warframe.marketで相手に+1評価を付けます。",
+  "settings.tradeRepKeybindHint": "取引後、一致する出品がなくてもwarframe.marketで相手に+1評価を付けます。",
   "settings.notificationChannelsInfo": "取引とウィスパーの通知には、相手のゲーム内の名前が含まれます。",
   "settings.itemListsTitle": "アイテム一覧",
   "settings.itemListsInfo": "設計図は、ファウンドリの製作物を受け取るまでインベントリデータに残ります。",

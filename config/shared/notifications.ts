@@ -133,7 +133,7 @@ export function isRoutableNotificationSource(value: unknown): value is RoutableN
 const TRADE_STATUS_TITLES: Record<TradeNotificationStatus, string> = {
   closed: "Listing Closed",
   "no-match": "No Listing Matched",
-  // A failed lookup reads the same to the user; only the rep offer tells them apart.
+  // A failed lookup reads the same to the user as an unmatched listing.
   "match-failed": "No Listing Matched",
   "close-failed": "Closing Failed",
   detected: "Trade Finished",

@@ -31,8 +31,12 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
       match?: TradeMatchPayload | null,
       leftOpen: string[] = [],
     ) => {
+      const tradeSummary = summarizeTrade(event);
       const payload = {
-        ...(match ?? summarizeTrade(event)),
+        ...(match ?? tradeSummary),
+        ...(tradeSummary.items
+          ? { itemName: tradeSummary.itemName, quantity: 1, items: tradeSummary.items }
+          : {}),
         ...(leftOpen.length > 0 ? { leftOpen } : {}),
       };
       if (isTradeNotificationOverlayEnabled(ctx.overlaySettings)) {
@@ -76,8 +80,6 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
 
       notify("closed", summarizeMatches(closed, event.platChange), leftOpen);
     } catch (err) {
-      // Not "no-match": nothing was compared, so the rep offer must not treat
-      // this as proof the trade went through warframe.market.
       log.warn("[Trade] Auto-close error:", String(err));
       notify("match-failed");
     }

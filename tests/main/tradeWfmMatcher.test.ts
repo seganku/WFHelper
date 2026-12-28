@@ -19,6 +19,8 @@ vi.mock("../../services/wfmOrders", () => ({
 }));
 
 vi.mock("../../services/wfmCatalog", () => ({
+  isLoaded: vi.fn(),
+  ensureLoaded: vi.fn(),
   lookupByName: vi.fn(),
   lookupItemDetails: vi.fn(),
   resolveSetMembership: vi.fn(),
@@ -40,6 +42,8 @@ const mockGetToken = vi.mocked(wfmSession.getToken);
 const mockGetMyOrders = vi.mocked(wfmOrders.getMyOrders);
 const mockCloseOrder = vi.mocked(wfmOrders.closeOrder);
 const mockLookupByName = vi.mocked(wfmCatalog.lookupByName);
+const mockIsLoaded = vi.mocked(wfmCatalog.isLoaded);
+const mockEnsureLoaded = vi.mocked(wfmCatalog.ensureLoaded);
 const mockLookupItemDetails = vi.mocked(wfmCatalog.lookupItemDetails);
 const mockResolveSetMembership = vi.mocked(wfmCatalog.resolveSetMembership);
 const mockGetMyContracts = vi.mocked(wfmContracts.getMyContracts);
@@ -110,6 +114,7 @@ describe("tradeWfmMatcher", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     mockGetToken.mockReturnValue("test-jwt");
+    mockIsLoaded.mockReturnValue(true);
     mockLookupByName.mockReturnValue(null);
     mockLookupItemDetails.mockResolvedValue(null);
     mockResolveSetMembership.mockResolvedValue({ kind: "not-set" });
@@ -1035,6 +1040,65 @@ describe("tradeWfmMatcher", () => {
         itemThumb: null,
       };
     }
+
+    it("waits for the catalog before resolving a complete set", async () => {
+      mockIsLoaded.mockReturnValue(false);
+      let loaded = false;
+      mockEnsureLoaded.mockImplementation(async () => {
+        loaded = true;
+        return 2;
+      });
+      mockLookupByName.mockImplementation((name: string) =>
+        loaded ? catalogItem(name.toLowerCase().replaceAll(" ", "_")) : null,
+      );
+      mockResolveSetMembership.mockResolvedValue(
+        resolvedSet([
+          { slug: "braton_prime_blueprint", quantityInSet: 1 },
+          { slug: "braton_prime_barrel", quantityInSet: 1 },
+        ]),
+      );
+      mockGetMyOrders.mockResolvedValue({
+        sell: [sellOrder("catalog_set", "Braton Prime Set", "braton_prime_set", 90)],
+        buy: [],
+      });
+
+      const result = await matchTradeToOrdersWithCoverage({
+        partner: "Buyer",
+        platChange: 90,
+        type: "sale",
+        items: [
+          { displayName: "Braton Prime Blueprint", count: 1, direction: "given" },
+          { displayName: "Braton Prime Barrel", count: 1, direction: "given" },
+        ],
+      });
+      expect(mockEnsureLoaded).toHaveBeenCalledOnce();
+      expect(result.complete).toBe(true);
+      expect(result.matches.map((item) => item.orderId)).toEqual(["catalog_set"]);
+    });
+
+    it("falls back to individual orders when a full set has no listing", async () => {
+      mockLookupByName.mockImplementation((name: string) =>
+        catalogItem(name.toLowerCase().replaceAll(" ", "_")),
+      );
+      mockGetMyOrders.mockResolvedValue({
+        sell: [
+          sellOrder("blueprint", "Braton Prime Blueprint", "braton_prime_blueprint", 20),
+          sellOrder("barrel", "Braton Prime Barrel", "braton_prime_barrel", 15),
+        ],
+        buy: [],
+      });
+      const result = await matchTradeToOrdersWithCoverage({
+        partner: "Buyer",
+        platChange: 35,
+        type: "sale",
+        items: [
+          { displayName: "Braton Prime Blueprint", count: 1, direction: "given" },
+          { displayName: "Braton Prime Barrel", count: 1, direction: "given" },
+        ],
+      });
+      expect(result.complete).toBe(true);
+      expect(result.matches.map((item) => item.orderId)).toEqual(["blueprint", "barrel"]);
+    });
 
     it("closes one listing per distinct item in the trade", async () => {
       mockGetMyOrders.mockResolvedValue({

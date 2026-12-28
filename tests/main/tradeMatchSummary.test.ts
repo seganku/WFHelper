@@ -47,13 +47,13 @@ describe("summarizeMatches", () => {
     );
   });
 
-  it("counts the rest and keeps the negotiated trade total", () => {
+  it("lists every match and keeps the negotiated trade total", () => {
     const summary = summarizeMatches(
       [match("Boar Prime Stock", 30), match("Boar Prime Barrel", 25), match("Arcane Energize", 40)],
       80,
     );
 
-    expect(summary?.itemName).toBe("Boar Prime Stock +2");
+    expect(summary?.itemName).toBe("Boar Prime Stock, Boar Prime Barrel, Arcane Energize");
     expect(summary?.platinum).toBe(80);
   });
 
@@ -99,23 +99,17 @@ describe("resolveRepOffer", () => {
     });
   });
 
-  it("refuses an unmatched purchase that warframe.market never saw", () => {
-    const purchase = { ...match("Serration", 20), type: "purchase" as const, orderId: "" };
-    // "detected" is auto-close off or signed out: no orders were ever consulted.
-    expect(resolveRepOffer(purchase, "detected", enabled)).toBeNull();
-    // "match-failed" is the lookup throwing, so nothing was compared either.
-    expect(resolveRepOffer(purchase, "match-failed", enabled)).toBeNull();
-    expect(resolveRepOffer({ ...purchase, platinum: 0 }, "no-match", enabled)).toBeNull();
-    const barter = { ...purchase, type: "trade" as const };
-    expect(resolveRepOffer(barter, "no-match", enabled)).toBeNull();
-  });
-
-  it("never offers rep for sales that matched no WFM listing", () => {
+  it("offers rep for a completed trade regardless of listing lookup", () => {
     const unmatched = { ...match("Ash Prime Chassis", 45), orderId: "" };
-    expect(resolveRepOffer(unmatched, "no-match", enabled)).toBeNull();
-    expect(resolveRepOffer(unmatched, "detected", enabled)).toBeNull();
-    expect(resolveRepOffer(match("Ash Prime Chassis", 45), "no-match", enabled)).toBeNull();
-    expect(resolveRepOffer(match("Ash Prime Chassis", 45), "detected", enabled)).toBeNull();
+    for (const status of ["no-match", "detected", "match-failed"] as const) {
+      for (const type of ["sale", "purchase", "trade"] as const) {
+        expect(resolveRepOffer({ ...unmatched, type }, status, enabled)).toEqual({
+          partner: "Buyer",
+          hotkey: "F9",
+        });
+      }
+    }
+    expect(resolveRepOffer(unmatched, "price-low", enabled)).toBeNull();
   });
 
   it("respects the setting toggle, missing hotkey, and missing partner", () => {
@@ -141,18 +135,21 @@ describe("summarizeTrade", () => {
     });
   });
 
-  it("counts the remaining items instead of listing them all", () => {
+  it("lists all items with their individual quantities", () => {
     const summary = summarizeTrade(
       trade({
         items: [
           { internalName: "", displayName: "Braton Prime Barrel", count: 1, direction: "given" },
-          { internalName: "", displayName: "Braton Prime Stock", count: 1, direction: "given" },
+          { internalName: "", displayName: "Braton Prime Stock", count: 2, direction: "given" },
           { internalName: "", displayName: "Braton Prime Blueprint", count: 1, direction: "given" },
         ],
       }),
     );
 
-    expect(summary.itemName).toBe("Braton Prime Barrel +2");
+    expect(summary.itemName).toBe(
+      "Braton Prime Barrel, 2x Braton Prime Stock, Braton Prime Blueprint",
+    );
+    expect(summary.quantity).toBe(1);
   });
 
   it("describes a purchase by what was received", () => {
@@ -182,7 +179,7 @@ describe("summarizeTrade", () => {
       }),
     );
 
-    expect(summary.itemName).toBe("Serration +1");
+    expect(summary.itemName).toBe("Serration, Split Chamber");
     expect(summary.platinum).toBe(0);
     expect(summary.type).toBe("trade");
   });

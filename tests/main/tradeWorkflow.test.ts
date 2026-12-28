@@ -183,6 +183,47 @@ describe("trade workflow notification routing", () => {
     );
   });
 
+  it("reports all traded items when only one listing closed", async () => {
+    const { workflow } = await setup({
+      tradeNotificationOverlayEnabled: true,
+      autoCloseWfmOrders: true,
+    });
+    h.getToken.mockReturnValue("token");
+    h.recordTradeFromLog.mockReturnValue({
+      ...EVENT,
+      items: [
+        EVENT.items[0],
+        { displayName: "Ash Prime Systems", count: 2, direction: "given", internalName: "" },
+      ],
+    });
+    h.matchTradeToOrdersWithCoverage.mockResolvedValue({
+      matches: [
+        {
+          kind: "order",
+          orderId: "order-1",
+          itemName: "Ash Prime Chassis",
+          itemUrlName: null,
+          itemThumb: null,
+          quantity: 1,
+          platinum: 45,
+          partner: "Buyer",
+          type: "sale",
+        },
+      ],
+      leftOpen: [],
+    });
+    h.closeMatchedOrder.mockResolvedValue(true);
+
+    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    await flushPromises();
+    await flushPromises();
+
+    expect(h.showTradeNotification).toHaveBeenCalledWith(
+      expect.objectContaining({ itemName: "Ash Prime Chassis, 2x Ash Prime Systems", quantity: 1 }),
+      "closed",
+    );
+  });
+
   it("separates a thrown order lookup from a checked no-match", async () => {
     const { workflow } = await setup({
       tradeNotificationOverlayEnabled: true,

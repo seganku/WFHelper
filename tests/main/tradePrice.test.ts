@@ -38,7 +38,7 @@ describe("priceShortfall", () => {
     const matches = [listing("Acceltra Prime Set", 35, 2), listing("Acceltra Prime Barrel", 6)];
     expect(priceShortfall(sale(76), matches, true)).toBeNull();
     expect(priceShortfall(sale(70), matches, true)).toMatchObject({
-      itemName: "Acceltra Prime Set +1",
+      itemName: "2x Acceltra Prime Set, Acceltra Prime Barrel",
       listedPlatinum: 76,
     });
   });
