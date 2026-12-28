@@ -478,7 +478,7 @@
             : 'bg-transparent text-text-secondary hover:text-text-primary'}"
           on:click={() => selectTab("details")}
         >
-          {$tr("orderbook.tabDetails")}
+          {$tr("common.details")}
         </button>
         {#if equippedOn.length > 0}
           <button
