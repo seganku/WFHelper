@@ -56,7 +56,7 @@ export const WFCD_FEED_ROW_LIMITS: Record<WfcdFeedCategory, { min: number; max: 
  * Version of the WFCD_ROW_FIELDS projection. Bump it whenever a field is added or removed:
  * cached feed files trimmed with an older projection are then downloaded and trimmed again.
  */
-export const WFCD_PROJECTION_VERSION = 2;
+export const WFCD_PROJECTION_VERSION = 3;
 
 /** `true` keeps a primitive or an array of primitives; `[spec]` an array of objects; `spec` an object. */
 type FieldSpec = { readonly [key: string]: true | FieldSpec | readonly [FieldSpec] };
@@ -89,6 +89,7 @@ export const WFCD_ROW_FIELDS: FieldSpec = {
   isAugment: true,
   fusionLimit: true,
   excludeFromCodex: true,
+  levelStats: [{ stats: true }],
   components: [
     {
       uniqueName: true,

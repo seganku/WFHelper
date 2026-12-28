@@ -47,7 +47,14 @@
   import { tr } from "../lib/i18n.js";
   import EditLayoutBar from "../components/layout/EditLayoutBar.svelte";
   import LayoutGrid from "../components/layout/LayoutGrid.svelte";
-  import { parsedItems, wfmItems, inventoryData, itemDb, foundryData } from "../stores/data.js";
+  import {
+    parsedItems,
+    wfmItems,
+    inventoryData,
+    itemDb,
+    foundryData,
+    componentOwnership,
+  } from "../stores/data.js";
   import { masteryData } from "../stores/mastery.js";
   import { marketOrders } from "../stores/market.js";
   import { ensureMarketOrdersLoaded } from "../lib/marketOrdersSync.js";
@@ -93,7 +100,9 @@
     matchesSearch,
   } from "../lib/filters.js";
   import { itemLabel } from "../lib/itemLabel.js";
+  import { buildParsedItemFromDb } from "../lib/parsedItemFromDb.js";
   import { buildDetailKeys } from "../lib/inventory/detailKeys.js";
+  import type { ParsedItem } from "../types/inventory.js";
   import { setRootOf } from "../lib/inventory/fullSets.js";
   import {
     computeInventoryValueTotals,
@@ -418,6 +427,23 @@
     missingItems.length > 0 ? [...$parsedItems, ...missingItems] : $parsedItems,
   );
 
+  function findParsedItem(item: InventoryViewItem | null): ParsedItem | null {
+    if (!item) return null;
+    const cardKey = item.internalName;
+    const parsed =
+      $parsedItems.find((entry) => entry.inventoryKey === cardKey) ??
+      $parsedItems.find((entry) => entry.internalName === cardKey) ??
+      missingItems.find((entry) => entry.inventoryKey === cardKey);
+    if (parsed) return { ...parsed, marketSlug: item.marketSlug };
+    const dbKey = item.uniqueName || cardKey;
+    const dbEntry = dbKey ? ($itemDb || {})[dbKey] : null;
+    if (!dbEntry) return null;
+    return {
+      ...buildParsedItemFromDb(dbKey, dbEntry, $componentOwnership),
+      marketSlug: item.marketSlug,
+    };
+  }
+
   function handleItemExpand(item: InventoryViewItem): void {
     // Relic cards open the reward breakdown, matching the Relics tab.
     const relicGroup = relicGroupForUniqueName($relicDb, item.internalName);
@@ -425,13 +451,9 @@
       activeRelic.set(relicGroup);
       return;
     }
-    const cardKey = item.internalName;
-    const parsed =
-      $parsedItems.find((entry) => entry.inventoryKey === cardKey) ??
-      $parsedItems.find((entry) => entry.internalName === cardKey) ??
-      missingItems.find((entry) => entry.inventoryKey === cardKey);
+    const parsed = findParsedItem(item);
     // Base items predate hydration - carry the slug so the modal prices by it.
-    if (parsed) activeItem.set({ ...parsed, marketSlug: item.marketSlug });
+    if (parsed) activeItem.set(parsed);
   }
 
   function closeOrderBookPanel(): void {
@@ -715,6 +737,7 @@
   $: selectedItem = selectedInternalName
     ? tabItems.find((entry) => entry.internalName === selectedInternalName) || null
     : null;
+  $: selectedParsedItem = selectedItem ? findParsedItem(selectedItem) : null;
   $: partMastery = buildPartMasteryResolver(
     $itemDb,
     $masteryData,
@@ -954,7 +977,7 @@
       {:else}
         <div
           class="grid grid-cols-1 items-start gap-3 {orderBookPanelOpen
-            ? 'min-[1101px]:grid-cols-[minmax(0,1fr)_360px]'
+            ? 'min-[1101px]:grid-cols-[minmax(0,1fr)_400px]'
             : ''}"
         >
           <div class="min-w-0" data-tour="inventory-grid">
@@ -1056,7 +1079,11 @@
           </div>
 
           {#if orderBookPanelOpen}
-            <InventoryOrderBookPanel item={selectedItem} onClose={closeOrderBookPanel} />
+            <InventoryOrderBookPanel
+              item={selectedItem}
+              parsedItem={selectedParsedItem}
+              onClose={closeOrderBookPanel}
+            />
           {/if}
         </div>
       {/if}

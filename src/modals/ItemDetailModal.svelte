@@ -7,7 +7,7 @@
     showOwnedParentBadges,
     showVaultedBadges,
   } from "../stores/preferences.js";
-  import { activeItem, openRelicDetailed } from "../stores/modals.js";
+  import { activeItem, consumePendingCraftingTree, openRelicDetailed } from "../stores/modals.js";
   import { relicDb } from "../stores/relics.js";
   import {
     itemDb,
@@ -30,6 +30,7 @@
   import RelicViewSwitch from "./RelicViewSwitch.svelte";
   import ComponentPanel from "../components/ComponentPanel.svelte";
   import CraftingTree from "../components/CraftingTree.svelte";
+  import EquippedOnList from "../components/detail/EquippedOnList.svelte";
   import ArchonShardPips from "../components/archon/ArchonShardPips.svelte";
   import PetGenetics from "../components/inventory/PetGenetics.svelte";
   import BaroLastSeen from "../components/world/BaroLastSeen.svelte";
@@ -42,7 +43,8 @@
   } from "../lib/inventory/archonShards.js";
   import { archonShardsBySuit } from "../stores/archonShards.js";
   import { isUnownedRow } from "../lib/inventory/modCollection.js";
-  import { describeEquippedOn, usesAtRank } from "../lib/inventory/equippedOn.js";
+  import { formatModEquippable } from "../lib/inventory/modEquippable.js";
+  import { usesAtRank } from "../lib/inventory/equippedOn.js";
   import { equippedOnByMod } from "../stores/equippedOn.js";
   import { parsePetGenetics } from "../lib/inventory/petGenetics.js";
   import {
@@ -55,13 +57,6 @@
   import { locale, tr, type MessageKey } from "../lib/i18n.js";
   import type { SafetyClaim } from "../lib/inventory/safetyRules.js";
   import type { ComponentInfo, ItemDbEntry, ParsedItem } from "../types/inventory.js";
-
-  const EQUIPPED_ON_KEYS = {
-    warframes: "mastery.category.warframes",
-    weapons: "syndicates.category.weapons",
-    companions: "mastery.category.companions",
-    other: "syndicates.category.other",
-  } as const satisfies Record<string, MessageKey>;
 
   let priceKey: MessageKey | null = null;
   let priceParams: Record<string, string | number> | undefined;
@@ -100,6 +95,15 @@
         voidTraderActivation > 0 &&
         voidTraderActivation <= Date.now()));
   $: dbEntry = itemKey ? ($itemDb || {})[itemKey] : null;
+  $: isMod =
+    item?.inventoryGroup === "mods" || dbEntry?.category === "Mod" || dbEntry?.category === "Mods";
+  $: isArcane =
+    item?.inventoryGroup === "arcanes" ||
+    dbEntry?.category === "Arcane" ||
+    dbEntry?.category === "Arcanes";
+  $: isModOrArcane = isMod || isArcane;
+  $: maxRankStats = dbEntry?.maxRankStats ?? [];
+  $: equippableLabel = isMod ? formatModEquippable(dbEntry) : null;
   $: relicGroup = detailedRelicFor($relicDb, itemKey);
   $: itemDrops = item
     ? resolveDrops({ drops: item.drops, uniqueName: itemKey }, $itemDb || {}, $relicDb)
@@ -116,7 +120,6 @@
   // Only inventory rows are split by rank; opened from elsewhere, every copy counts.
   $: equippedRank = item?.inventoryKey ? item.rank : null;
   $: equippedOn = usesAtRank((itemKey && $equippedOnByMod.get(itemKey)) || [], equippedRank);
-  $: equippedOnGroups = showEquippedOn ? describeEquippedOn(equippedOn, $itemDb || {}) : [];
   // Only Warframes carry sockets, so an empty result also means "not a frame".
   $: shardCopies = itemKey ? ($archonShardsBySuit.get(itemKey) ?? []) : [];
   // Both maps key off the species PowerSuit, which is the companion row's key.
@@ -135,7 +138,7 @@
   $: safetyVerdict = item && !unowned ? verdictFor(item, $inventorySafetyVerdicts) : null;
   $: reservations =
     item && safetyVerdict && showsSafetyBadge(item, safetyVerdict)
-      ? safetyVerdict.reservations
+      ? safetyVerdict.reservations.filter((reservation) => reservation.rule !== "equipped")
       : [];
 
   // A chain step is spelled as the recipe lists it, the database as the other half of the pair.
@@ -157,7 +160,8 @@
     }
     selectedComp = null;
     showEquippedOn = false;
-    showCraftingTree = pendingShowCraftingTree ?? false;
+    const requestedCraftingTree = consumePendingCraftingTree();
+    showCraftingTree = pendingShowCraftingTree ?? (requestedCraftingTree && hasCraftingTree);
     // eslint-disable-next-line no-useless-assignment -- persists between reactive runs
     pendingShowCraftingTree = null;
     // eslint-disable-next-line no-useless-assignment -- persists between reactive runs
@@ -375,37 +379,34 @@
               <BaroLastSeen uniqueName={itemKey} />
             </div>
           {/if}
-          {#if item.description}
+          {#if isModOrArcane}
+            {#if equippableLabel}
+              <div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs" data-detail-equippable>
+                <span class="text-text-muted">{$tr("detail.equippableOn")}:</span>
+                <span class="font-display font-semibold text-text-primary">{equippableLabel}</span>
+              </div>
+            {/if}
+            {#if maxRankStats.length > 0}
+              <div class="detail-desc detail-desc-header leading-relaxed" data-detail-effect>
+                <div class="mb-1 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
+                  {$tr("detail.maxRankEffect")}
+                </div>
+                <ul class="m-0 list-none space-y-1 p-0 text-text-primary">
+                  {#each maxRankStats as line}
+                    <li>{line}</li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+          {:else if item.description}
             <div class="detail-desc detail-desc-header">{item.description}</div>
           {/if}
         </div>
       </div>
 
       {#if showEquippedOn}
-        <div class="detail-body" data-equipped-on>
-          {#if equippedRank !== null}
-            <div class="mb-2 text-xs text-text-muted" data-equipped-on-rank={equippedRank}>
-              {$tr("common.rank")}
-              {equippedRank}
-            </div>
-          {/if}
-          {#each equippedOnGroups as group (group.kind)}
-            <div class="detail-section" data-equipped-on-group={group.kind}>
-              <h3>{$tr(EQUIPPED_ON_KEYS[group.kind])}</h3>
-              <ul class="m-0 list-none p-0 text-sm text-text-secondary">
-                {#each group.rows as row}
-                  <li
-                    class="flex items-center justify-between gap-2 border-b border-dashed border-border-subtle py-1.5 last:border-b-0"
-                  >
-                    <span>{itemLabel(row)}</span>
-                    <span class="comp-count" title={$tr("detail.equippedOnBuilds")}
-                      >{row.configs}</span
-                    >
-                  </li>
-                {/each}
-              </ul>
-            </div>
-          {/each}
+        <div class="detail-body">
+          <EquippedOnList {equippedOn} {equippedRank} />
         </div>
       {:else}
         <div class="detail-body">

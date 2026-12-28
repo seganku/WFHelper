@@ -17,6 +17,9 @@ export interface PepExportItem {
   category?: string;
   /** Sentinels only: the weapon the sentinel ships with. */
   defaultWeapon?: string;
+  /** Mods (ExportUpgrades) only. */
+  compatName?: string;
+  type?: string;
 }
 
 interface RecipeIngredient {

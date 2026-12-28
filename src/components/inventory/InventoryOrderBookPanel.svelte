@@ -4,11 +4,17 @@
 
   import { tr, type MessageKey, type Translator } from "../../lib/i18n.js";
   import ItemImage from "../ItemImage.svelte";
+  import WikiButton from "../WikiButton.svelte";
+  import InventoryDetailsTab from "./InventoryDetailsTab.svelte";
   import InventoryOrderBookSide from "./InventoryOrderBookSide.svelte";
+  import EquippedOnList from "../detail/EquippedOnList.svelte";
   import MarketStatsModal from "../market/MarketStatsModal.svelte";
   import { activeItem } from "../../stores/modals.js";
   import { itemDb, componentOwnership } from "../../stores/data.js";
+  import { equippedOnByMod } from "../../stores/equippedOn.js";
   import { buildParsedItemFromDb } from "../../lib/parsedItemFromDb.js";
+  import { usesAtRank } from "../../lib/inventory/equippedOn.js";
+  import { resolveInspectorTab, type InspectorTab } from "../../lib/inventory/inspectorTab.js";
   import { invoke, send } from "../../lib/ipc.js";
   import { isIpcError as isLookupError } from "../../lib/ipcGuards.js";
   import { useInterval } from "../../lib/timers.js";
@@ -20,6 +26,7 @@
     type OrderBookEntry,
   } from "../../lib/wfm/orderBook.js";
   import type { InventoryViewItem } from "../../lib/inventoryMarket.js";
+  import type { ParsedItem } from "../../types/inventory.js";
   import type { WfmLookupItem, OrderType } from "../../types/market.js";
   import { normalizeRankFilter, resolveRankedMaxRank } from "../../../config/shared/numeric.js";
   import { isRankedMarketItem } from "../../../config/shared/wfmExclusions.js";
@@ -28,7 +35,10 @@
   import { ayatanOrderWhisper } from "../../lib/wfm/ayatanListings.js";
 
   export let item: InventoryViewItem | null = null;
+  export let parsedItem: ParsedItem | null = null;
   export let onClose: (() => void) | null = null;
+
+  let preferredTab: InspectorTab = "listings";
 
   let statsSlug: string | null = null;
   let statsTitle = "";
@@ -90,9 +100,30 @@
     };
   })();
 
-  $: panelDbEntry = item ? ($itemDb || {})[item.internalName] : null;
+  $: detailItemKey =
+    parsedItem?.uniqueName ||
+    parsedItem?.internalName ||
+    item?.uniqueName ||
+    item?.internalName ||
+    "";
+  $: panelDbEntry = detailItemKey ? ($itemDb || {})[detailItemKey] : null;
   $: parentUniqueName = panelDbEntry?.isBuildComponent ? panelDbEntry.componentOf || null : null;
   $: parentEntry = parentUniqueName ? ($itemDb || {})[parentUniqueName] || null : null;
+
+  // Only inventory rows are split by rank; opened from elsewhere, every copy counts.
+  $: equippedRank = parsedItem?.inventoryKey ? parsedItem.rank : null;
+  $: equippedOn = usesAtRank(
+    (detailItemKey && $equippedOnByMod.get(detailItemKey)) || [],
+    equippedRank,
+  );
+  $: activeTab = resolveInspectorTab(preferredTab, {
+    hasSlug: Boolean(slug),
+    hasEquippedOn: equippedOn.length > 0,
+  });
+
+  function selectTab(tab: InspectorTab): void {
+    preferredTab = tab;
+  }
 
   function openParentItem(): void {
     if (!parentUniqueName || !parentEntry) return;
@@ -410,40 +441,75 @@
 
 <aside
   data-orderbook-panel
-  class="inventory-orderbook-panel sticky flex flex-col gap-2.5 rounded-lg border border-border bg-bg-surface p-2.5 min-[1101px]:overflow-y-auto max-[1100px]:fixed max-[1100px]:right-2.5 max-[1100px]:top-[calc(var(--titlebar-height)+0.625rem)] max-[1100px]:bottom-[calc(var(--statusbar-height)+0.625rem)] max-[1100px]:z-40 max-[1100px]:w-[min(360px,calc(100vw-5rem))] max-[1100px]:overflow-y-auto"
+  class="inventory-orderbook-panel sticky flex flex-col gap-2.5 rounded-lg border border-border bg-bg-surface p-2.5 min-[1101px]:overflow-y-auto max-[1100px]:fixed max-[1100px]:right-2.5 max-[1100px]:top-[calc(var(--titlebar-height)+0.625rem)] max-[1100px]:bottom-[calc(var(--statusbar-height)+0.625rem)] max-[1100px]:z-40 max-[1100px]:w-[min(400px,calc(100vw-5rem))] max-[1100px]:overflow-y-auto"
 >
   <div
-    class="sticky -top-2.5 z-10 -mx-2.5 -mt-2.5 flex flex-wrap items-center justify-between gap-1.5 bg-bg-surface px-2.5 pt-2.5"
+    class="sticky -top-2.5 z-10 -mx-2.5 -mt-2.5 flex items-center justify-between gap-1.5 bg-bg-surface px-2.5 pt-2.5 pb-1"
   >
-    <h3 class="m-0 min-w-0 truncate font-display text-base text-text-primary">
-      {$tr("orderbook.title")}
-    </h3>
-    <div class="flex shrink-0 gap-1.5">
-      {#if currentSlug}
-        <button class="btn-secondary btn-sm whitespace-nowrap" on:click={refresh}
-          >{$tr("common.refresh")}</button
-        >
+    {#if item}
+      <div
+        class="flex min-w-0 flex-1 items-center gap-1 rounded-lg border border-border bg-bg-raised p-0.5"
+        role="tablist"
+        data-inspector-tabs
+      >
         <button
-          class="btn-secondary btn-sm whitespace-nowrap"
-          data-orderbook-stats
-          on:click={openStats}>{$tr("browse.tabStatistics")}</button
+          type="button"
+          role="tab"
+          data-inspector-tab="listings"
+          aria-selected={activeTab === "listings"}
+          disabled={!slug}
+          title={!slug ? $tr("orderbook.noSlug") : undefined}
+          class="flex-1 cursor-pointer whitespace-nowrap rounded-md border-0 px-2 py-1 font-display text-xs font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 {activeTab ===
+          'listings'
+            ? 'bg-bg-surface text-accent shadow-sm'
+            : 'bg-transparent text-text-secondary hover:text-text-primary'}"
+          on:click={() => selectTab("listings")}
         >
+          {$tr("orderbook.tabListings")}
+        </button>
         <button
-          class="btn-secondary btn-sm whitespace-nowrap"
-          data-orderbook-wfm
-          on:click={openOnWarframeMarket}>{$tr("orderbook.openWfm")}</button
+          type="button"
+          role="tab"
+          data-inspector-tab="details"
+          aria-selected={activeTab === "details"}
+          class="flex-1 cursor-pointer whitespace-nowrap rounded-md border-0 px-2 py-1 font-display text-xs font-semibold transition-colors duration-150 {activeTab ===
+          'details'
+            ? 'bg-bg-surface text-accent shadow-sm'
+            : 'bg-transparent text-text-secondary hover:text-text-primary'}"
+          on:click={() => selectTab("details")}
         >
-      {/if}
-      {#if onClose}
-        <button
-          class="btn-secondary btn-sm !px-2"
-          data-orderbook-close
-          aria-label={$tr("orderbook.closeListings")}
-          title={$tr("common.close")}
-          on:click={onClose}>&times;</button
-        >
-      {/if}
-    </div>
+          {$tr("orderbook.tabDetails")}
+        </button>
+        {#if equippedOn.length > 0}
+          <button
+            type="button"
+            role="tab"
+            data-inspector-tab="equipped"
+            aria-selected={activeTab === "equipped"}
+            class="flex-1 cursor-pointer whitespace-nowrap rounded-md border-0 px-2 py-1 font-display text-xs font-semibold transition-colors duration-150 {activeTab ===
+            'equipped'
+              ? 'bg-bg-surface text-accent shadow-sm'
+              : 'bg-transparent text-text-secondary hover:text-text-primary'}"
+            on:click={() => selectTab("equipped")}
+          >
+            {$tr("detail.equippedOn", { count: equippedOn.length })}
+          </button>
+        {/if}
+      </div>
+    {:else}
+      <h3 class="m-0 min-w-0 truncate font-display text-base text-text-primary">
+        {$tr("orderbook.title")}
+      </h3>
+    {/if}
+    {#if onClose}
+      <button
+        class="btn-secondary btn-sm shrink-0 !px-2"
+        data-orderbook-close
+        aria-label={$tr("orderbook.closeListings")}
+        title={$tr("common.close")}
+        on:click={onClose}>&times;</button
+      >
+    {/if}
   </div>
   {#if feedbackMessage}
     <div class="inventory-orderbook-feedback">{feedbackMessage}</div>
@@ -468,29 +534,37 @@
         />
       </div>
       <div class="inventory-orderbook-item-meta">
-        <div class="flex min-w-0 items-center gap-2">
-          <div
-            class="font-display text-sm font-semibold text-text-primary overflow-hidden text-ellipsis whitespace-nowrap"
-          >
-            {itemLabel(item)}
-          </div>
-          {#if parentEntry?.name}
-            <button
-              type="button"
-              class="shrink-0 cursor-pointer rounded border border-border-subtle bg-transparent px-1.5 py-0.5 text-xs text-text-secondary transition-colors duration-150 hover:border-accent hover:text-accent"
-              title={$tr("common.open", { name: itemLabel(parentEntry) })}
-              on:click={openParentItem}
+        <div class="flex min-w-0 items-center justify-between gap-2">
+          <div class="flex min-w-0 items-center gap-1.5">
+            <div
+              class="font-display text-sm font-semibold text-text-primary overflow-hidden text-ellipsis whitespace-nowrap"
             >
-              {$tr("common.partOf", { name: itemLabel(parentEntry) })}
-            </button>
-          {/if}
+              {itemLabel(item)}
+            </div>
+            {#if parentEntry?.name}
+              <button
+                type="button"
+                class="shrink-0 cursor-pointer rounded border border-border-subtle bg-transparent px-1.5 py-0.5 text-xs text-text-secondary transition-colors duration-150 hover:border-accent hover:text-accent"
+                title={$tr("common.open", { name: itemLabel(parentEntry) })}
+                on:click={openParentItem}
+              >
+                {$tr("common.partOf", { name: itemLabel(parentEntry) })}
+              </button>
+            {/if}
+          </div>
+          <div class="shrink-0">
+            <WikiButton
+              wikiUrl={parsedItem?.wikiaUrl ?? null}
+              fallbackName={parsedItem?.name ?? item.name}
+            />
+          </div>
         </div>
         <div class="flex items-center justify-between gap-2 text-xs text-text-secondary">
           <span class="min-w-0 overflow-hidden text-ellipsis whitespace-nowrap">
-            x{item.amount} · {item.categoryLabel}{#if requestRank != null}
+            x{item.amount} · {item.categoryLabel}{#if activeTab === "listings" && requestRank != null}
               {$tr("orderbook.viewingRank", { rank: requestRank })}{/if}
           </span>
-          {#if orderBook && !loading && !errorMessage && !noData}
+          {#if activeTab === "listings" && orderBook && !loading && !errorMessage && !noData}
             <span class="shrink-0 text-text-muted"
               >{formatUpdatedLabel($tr, orderBook.timestamp ?? null, nowTimestamp)}</span
             >
@@ -499,140 +573,161 @@
       </div>
     </div>
 
-    {#if !currentSlug}
+    {#if activeTab === "details"}
+      <InventoryDetailsTab {item} {parsedItem} onOpenParentItem={openParentItem} />
+    {:else if activeTab === "equipped"}
+      <EquippedOnList {equippedOn} {equippedRank} />
+    {:else if !currentSlug}
       <div
         class="rounded-lg border border-dashed border-border bg-bg-soft px-2 py-2 text-xs text-text-secondary"
       >
         {$tr("orderbook.noSlug")}
       </div>
-    {:else if loading}
-      <div
-        class="rounded-lg border border-dashed border-border bg-bg-soft px-2 py-2 text-xs text-text-secondary"
-      >
-        {$tr("common.loadingListings")}
-      </div>
-    {:else if errorMessage}
-      <div
-        class="rounded-lg border border-dashed border-danger/40 bg-bg-soft px-2 py-2 text-xs text-danger"
-      >
-        {errorMessage}
-      </div>
-    {:else if noData || !orderBook}
-      <div
-        class="rounded-lg border border-dashed border-border bg-bg-soft px-2 py-2 text-xs text-text-secondary"
-      >
-        {$tr("orderbook.noActiveListings")}
-      </div>
     {:else}
-      <div class="grid grid-cols-3 gap-1.5 max-[800px]:grid-cols-2">
-        <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
-          <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-            >{$tr("orderbook.bestWts")}</span
-          >
-          <strong
-            class="font-display text-xs text-success"
-            data-orderbook-best-sell={bestSell != null ? formatUnitPlatinum(bestSell) : ""}
-            >{bestSell != null ? `${formatUnitPlatinum(bestSell)}p` : "-"}</strong
-          >
-        </div>
-        <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
-          <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-            >{$tr("orderbook.bestWtb")}</span
-          >
-          <strong
-            class="font-display text-xs text-danger"
-            data-orderbook-best-buy={bestBuy != null ? formatUnitPlatinum(bestBuy) : ""}
-            >{bestBuy != null ? `${formatUnitPlatinum(bestBuy)}p` : "-"}</strong
-          >
-        </div>
-        <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
-          <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-            >{$tr("orderbook.spread")}</span
-          >
-          <strong
-            class="font-display text-xs text-text-primary"
-            data-orderbook-spread={spread != null ? formatUnitPlatinum(spread) : ""}
-            >{spread != null ? `${formatUnitPlatinum(spread)}p` : "-"}</strong
-          >
-        </div>
+      <div class="flex flex-wrap items-center justify-end gap-1.5">
+        <button class="btn-secondary btn-sm whitespace-nowrap" on:click={refresh}
+          >{$tr("common.refresh")}</button
+        >
+        <button
+          class="btn-secondary btn-sm whitespace-nowrap"
+          data-orderbook-stats
+          on:click={openStats}>{$tr("browse.tabStatistics")}</button
+        >
+        <button
+          class="btn-secondary btn-sm whitespace-nowrap"
+          data-orderbook-wfm
+          on:click={openOnWarframeMarket}>{$tr("orderbook.openWfm")}</button
+        >
       </div>
-
-      <div
-        class="grid gap-1.5 rounded-lg border border-border bg-[color-mix(in_oklab,var(--bg-surface)_84%,var(--bg-raised))] p-2"
-      >
-        <label class="inline-flex items-center gap-1.5 text-xs text-text-secondary select-none">
-          <input type="checkbox" bind:checked={onlineIngameOnly} />
-          <span>{$tr("common.onlineInGameOnly")}</span>
-        </label>
-        <div class="grid gap-1.5">
-          {#if isRankedListingItem}
-            <label class="grid gap-1">
-              <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-                >{$tr("orderbook.rankView")}</span
-              >
-              <select class="inventory-orderbook-select" bind:value={selectedRank}>
-                {#each rankOptions as rankOption (rankOption)}
-                  <option value={rankOption}
-                    >{$tr("orderbook.rankOption", { rank: rankOption })}</option
-                  >
-                {/each}
-              </select>
-            </label>
-          {/if}
-          <div class="grid grid-cols-2 gap-1.5">
-            <label class="grid gap-1">
-              <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-                >{$tr("orderbook.wtsSort")}</span
-              >
-              <select class="inventory-orderbook-select" bind:value={sellSort}>
-                {#each SELL_SORT_OPTIONS as option (option.value)}
-                  <option value={option.value}>{$tr(option.labelKey)}</option>
-                {/each}
-              </select>
-            </label>
-            <label class="grid gap-1">
-              <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
-                >{$tr("orderbook.wtbSort")}</span
-              >
-              <select class="inventory-orderbook-select" bind:value={buySort}>
-                {#each BUY_SORT_OPTIONS as option (option.value)}
-                  <option value={option.value}>{$tr(option.labelKey)}</option>
-                {/each}
-              </select>
-            </label>
+      {#if loading}
+        <div
+          class="rounded-lg border border-dashed border-border bg-bg-soft px-2 py-2 text-xs text-text-secondary"
+        >
+          {$tr("common.loadingListings")}
+        </div>
+      {:else if errorMessage}
+        <div
+          class="rounded-lg border border-dashed border-danger/40 bg-bg-soft px-2 py-2 text-xs text-danger"
+        >
+          {errorMessage}
+        </div>
+      {:else if noData || !orderBook}
+        <div
+          class="rounded-lg border border-dashed border-border bg-bg-soft px-2 py-2 text-xs text-text-secondary"
+        >
+          {$tr("orderbook.noActiveListings")}
+        </div>
+      {:else}
+        <div class="grid grid-cols-3 gap-1.5 max-[800px]:grid-cols-2">
+          <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
+            <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+              >{$tr("orderbook.bestWts")}</span
+            >
+            <strong
+              class="font-display text-xs text-success"
+              data-orderbook-best-sell={bestSell != null ? formatUnitPlatinum(bestSell) : ""}
+              >{bestSell != null ? `${formatUnitPlatinum(bestSell)}p` : "-"}</strong
+            >
+          </div>
+          <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
+            <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+              >{$tr("orderbook.bestWtb")}</span
+            >
+            <strong
+              class="font-display text-xs text-danger"
+              data-orderbook-best-buy={bestBuy != null ? formatUnitPlatinum(bestBuy) : ""}
+              >{bestBuy != null ? `${formatUnitPlatinum(bestBuy)}p` : "-"}</strong
+            >
+          </div>
+          <div class="grid gap-0.5 rounded-lg border border-border bg-bg-soft px-2 py-1.5">
+            <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+              >{$tr("orderbook.spread")}</span
+            >
+            <strong
+              class="font-display text-xs text-text-primary"
+              data-orderbook-spread={spread != null ? formatUnitPlatinum(spread) : ""}
+              >{spread != null ? `${formatUnitPlatinum(spread)}p` : "-"}</strong
+            >
           </div>
         </div>
-      </div>
 
-      <div class="grid grid-cols-2 gap-1.5 max-[800px]:grid-cols-1">
-        <button class="btn-success btn-sm" on:click={() => void openPostOrder("sell")}
-          >{$tr("common.postWts")}</button
+        <div
+          class="grid gap-1.5 rounded-lg border border-border bg-[color-mix(in_oklab,var(--bg-surface)_84%,var(--bg-raised))] p-2"
         >
-        <button class="btn-danger btn-sm" on:click={() => void openPostOrder("buy")}
-          >{$tr("common.postWtb")}</button
-        >
-      </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-text-secondary select-none">
+            <input type="checkbox" bind:checked={onlineIngameOnly} />
+            <span>{$tr("common.onlineInGameOnly")}</span>
+          </label>
+          <div class="grid gap-1.5">
+            {#if isRankedListingItem}
+              <label class="grid gap-1">
+                <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+                  >{$tr("orderbook.rankView")}</span
+                >
+                <select class="inventory-orderbook-select" bind:value={selectedRank}>
+                  {#each rankOptions as rankOption (rankOption)}
+                    <option value={rankOption}
+                      >{$tr("orderbook.rankOption", { rank: rankOption })}</option
+                    >
+                  {/each}
+                </select>
+              </label>
+            {/if}
+            <div class="grid grid-cols-2 gap-1.5">
+              <label class="grid gap-1">
+                <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+                  >{$tr("orderbook.wtsSort")}</span
+                >
+                <select class="inventory-orderbook-select" bind:value={sellSort}>
+                  {#each SELL_SORT_OPTIONS as option (option.value)}
+                    <option value={option.value}>{$tr(option.labelKey)}</option>
+                  {/each}
+                </select>
+              </label>
+              <label class="grid gap-1">
+                <span class="text-xs uppercase tracking-[0.05em] text-text-muted"
+                  >{$tr("orderbook.wtbSort")}</span
+                >
+                <select class="inventory-orderbook-select" bind:value={buySort}>
+                  {#each BUY_SORT_OPTIONS as option (option.value)}
+                    <option value={option.value}>{$tr(option.labelKey)}</option>
+                  {/each}
+                </select>
+              </label>
+            </div>
+          </div>
+        </div>
 
-      <div class="grid grid-cols-2 gap-2 max-[800px]:grid-cols-1">
-        <InventoryOrderBookSide
-          side="sell"
-          rows={sellRows}
-          hidden={hiddenSell}
-          {isRankedListingItem}
-          {sculpture}
-          {copyWhisper}
-          {openSellerProfile}
-        />
-        <InventoryOrderBookSide
-          side="buy"
-          rows={buyRows}
-          hidden={hiddenBuy}
-          {isRankedListingItem}
-          {sculpture}
-          {copyWhisper}
-          {openSellerProfile}
-        />
-      </div>
+        <div class="grid grid-cols-2 gap-1.5 max-[800px]:grid-cols-1">
+          <button class="btn-success btn-sm" on:click={() => void openPostOrder("sell")}
+            >{$tr("common.postWts")}</button
+          >
+          <button class="btn-danger btn-sm" on:click={() => void openPostOrder("buy")}
+            >{$tr("common.postWtb")}</button
+          >
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 max-[800px]:grid-cols-1">
+          <InventoryOrderBookSide
+            side="sell"
+            rows={sellRows}
+            hidden={hiddenSell}
+            {isRankedListingItem}
+            {sculpture}
+            {copyWhisper}
+            {openSellerProfile}
+          />
+          <InventoryOrderBookSide
+            side="buy"
+            rows={buyRows}
+            hidden={hiddenBuy}
+            {isRankedListingItem}
+            {sculpture}
+            {copyWhisper}
+            {openSellerProfile}
+          />
+        </div>
+      {/if}
     {/if}
   {/if}
 </aside>

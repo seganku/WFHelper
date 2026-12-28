@@ -25,7 +25,7 @@ const KIND_BY_COLLECTION: Readonly<Record<string, GearKind>> = {
   [PET_COLLECTION_KEY]: "companions",
 };
 
-interface GearUse {
+export interface GearUse {
   collection: string;
   entry: RawInventoryEntry;
   rank: number;
