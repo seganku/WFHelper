@@ -134,6 +134,8 @@ export function createOfflineScenario(
       },
       { pattern: "^https://(?:data|cdn)\\.jsdelivr\\.(?:com|net)/", status: 503, body: {} },
       { pattern: "^https://assets\\.wfhelper\\.com/", status: 404, body: {} },
+      { pattern: "^https://wiki\\.warframe\\.com/w/Special:FilePath/", status: 404, body: {} },
+      { pattern: "^https://content\\.warframe\\.com/PublicExport/Lotus/", status: 404, body: {} },
       { pattern: "^https://browse\\.wf/arbys\\.txt$", status: 503, body: {} },
       {
         pattern:
