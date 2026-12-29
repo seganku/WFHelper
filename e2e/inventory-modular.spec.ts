@@ -85,18 +85,17 @@ test.describe("built modular gear", () => {
     await expect(zaw.locator(".item-type")).toContainText("Zaw");
   });
 
-  test("lists the fitted parts in the detail modal", async () => {
+  test("lists the fitted parts in the detail tab", async () => {
     const page = harness!.page;
     const kitgun = page.locator(".item-card").filter({ hasText: "Catchmoon" }).first();
-    await kitgun.hover();
-    await kitgun.locator(".expand-link").click();
+    await kitgun.click();
 
-    const modal = page.locator(".detail-panel").first();
-    await expect(modal).toBeVisible({ timeout: 15_000 });
-    await expect(modal).toContainText("Catchmoon");
+    const panel = page.locator("[data-orderbook-panel]");
+    await expect(panel).toBeVisible({ timeout: 15_000 });
+    await expect(panel).toContainText("Catchmoon");
     // The grip only appears if the fitted-parts list rendered.
-    await expect(modal).toContainText("Shrewd");
-    await page.keyboard.press("Escape");
+    await expect(panel).toContainText("Shrewd");
+    await page.locator("[data-orderbook-close]").click();
   });
 
   test("keeps a loose K-Drive part out of the secondary bucket", async () => {

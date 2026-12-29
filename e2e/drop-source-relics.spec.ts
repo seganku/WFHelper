@@ -243,12 +243,12 @@ test("item details list a held relic first before Relics has ever opened", async
     await page.locator('[data-tour-tab="equipment"]').click();
     const card = page.locator(`[data-inventory-card="${part.parentUniqueName}"]`);
     await expect(card).toBeVisible({ timeout: 30_000 });
-    await card.locator(".expand-link").click();
+    await card.click();
     await page
       .locator(".detail-components button", { has: page.getByText(part.name, { exact: true }) })
       .click();
 
-    const panel = page.locator(".comp-inline-panel");
+    const panel = page.locator(".comp-panel");
     const drops = panel.locator(".detail-acquisition");
     await expect(drops).toBeVisible({ timeout: 30_000 });
     const showAll = panel.locator("[data-drops-show-all]");
@@ -316,12 +316,12 @@ test("an ingredient lists sources the item data no longer carries", async () => 
       await page.locator('[data-tour-tab="equipment"]').click();
       const card = page.locator(`[data-inventory-card="${parent}"]`);
       await expect(card).toBeVisible({ timeout: 30_000 });
-      await card.locator(".expand-link").click();
+      await card.click();
       await page
         .locator(".detail-components button", { has: page.getByText(name, { exact: true }) })
         .first()
         .click();
-      const drops = page.locator(".comp-inline-panel .detail-acquisition");
+      const drops = page.locator(".comp-panel .detail-acquisition");
       await expect(drops).toBeVisible({ timeout: 30_000 });
       return drops;
     };
@@ -332,7 +332,7 @@ test("an ingredient lists sources the item data no longer carries", async () => 
     await page.reload();
     const tableSources = await openIngredient(BRONCO_PRIME, "Orokin Cell");
     await expect(tableSources).toContainText(tableRow.place);
-    await page.locator(".comp-inline-panel").screenshot({
+    await page.locator(".comp-panel").screenshot({
       animations: "disabled",
       path: test.info().outputPath("drop-source-ingredient-table.png"),
     });

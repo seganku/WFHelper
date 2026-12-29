@@ -158,7 +158,9 @@
       >{/if}
     {#if status === "missing"}<span class="detail-tag missing">{$tr("common.missing")}</span>{/if}
     {#if categoryLabel}
-      <span class="detail-meta-inline">{categoryLabel}</span>
+      <span class="detail-meta-inline" data-detail-category={parsedItem?.category || undefined}
+        >{categoryLabel}</span
+      >
     {/if}
     {#if parentEntry?.name && onOpenParentItem}
       <button
@@ -230,7 +232,7 @@
   {#if components.length > 0}
     <div class="detail-section !mt-1">
       <h3>{$tr("detail.components")}</h3>
-      <div class="flex flex-col">
+      <div class="detail-components flex flex-col">
         {#each components as comp}
           {@const needed = comp.itemCount || 1}
           {@const ownedCount = comp.built ?? comp.ownedCount ?? 0}

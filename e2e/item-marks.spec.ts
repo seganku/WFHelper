@@ -120,15 +120,16 @@ test.describe("Mastered / crafted item marks", () => {
       animations: "disabled",
       path: test.info().outputPath("item-marks-cards.png"),
     });
-    await card.locator(".expand-link").click();
-    const detail = page.locator(".detail-panel:has([data-item-detail])");
-    await expect(detail.locator('.detail-tags [data-item-mark="mastered"]')).toBeVisible();
-    await expect(detail.locator('.detail-tags [data-item-mark="crafted"]')).toHaveAttribute(
+    await card.click();
+    await page.locator('[data-inspector-tab="details"]').click();
+    const detail = page.locator("[data-inspector-details]");
+    await expect(detail.locator('[data-item-mark="mastered"]')).toBeVisible();
+    await expect(detail.locator('[data-item-mark="crafted"]')).toHaveAttribute(
       "title",
       "Parent item owned",
     );
     await detail.screenshot({ path: test.info().outputPath("item-marks-detail.png") });
-    await detail.locator(".detail-close").click();
+    await page.locator("[data-orderbook-close]").click();
   });
 
   test("M and C can be hidden independently and the settings survive reload", async () => {
@@ -150,11 +151,12 @@ test.describe("Mastered / crafted item marks", () => {
     await openTab("all_parts");
     await expect(card.locator('[data-item-mark="mastered"]')).toBeVisible();
     await expect(card.locator('[data-item-mark="crafted"]')).toHaveCount(0);
-    await card.locator(".expand-link").click();
-    const detail = page.locator(".detail-panel:has([data-item-detail])");
-    await expect(detail.locator('.detail-tags [data-item-mark="mastered"]')).toBeVisible();
-    await expect(detail.locator('.detail-tags [data-item-mark="crafted"]')).toHaveCount(0);
-    await detail.locator(".detail-close").click();
+    await card.click();
+    await page.locator('[data-inspector-tab="details"]').click();
+    const detail = page.locator("[data-inspector-details]");
+    await expect(detail.locator('[data-item-mark="mastered"]')).toBeVisible();
+    await expect(detail.locator('[data-item-mark="crafted"]')).toHaveCount(0);
+    await page.locator("[data-orderbook-close]").click();
     await openView(page, "settings");
     await page.locator('[data-setting="show-owned-parent-badges"] input').check();
   });

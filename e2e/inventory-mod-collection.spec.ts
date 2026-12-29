@@ -157,8 +157,7 @@ test.describe("Inventory mod collection", () => {
     const page = harness!.page;
     await showMods(page, { ownership: "all", set: "Synth" });
     const card = page.locator(".item-card").filter({ hasText: "Synth Reflex" });
-    await card.hover();
-    await card.locator(".expand-link").click();
+    await card.click();
 
     const detail = page.locator("[data-item-detail]");
     await expect(detail).toBeVisible({ timeout: 15_000 });
@@ -174,28 +173,27 @@ test.describe("Inventory mod collection", () => {
     await showMods(page, { ownership: "owned" });
     const open = async (name: string) => {
       const card = page.locator(".item-card").filter({ hasText: name });
-      await card.hover();
-      await card.locator(".expand-link").click();
-      await expect(page.locator("[data-item-detail]")).toBeVisible({ timeout: 15_000 });
+      await card.click();
+      await expect(page.locator("[data-orderbook-panel]")).toBeVisible({ timeout: 15_000 });
     };
-    const toggle = page.locator("[data-equipped-on-toggle]");
+    const equippedTab = page.locator('[data-inspector-tab="equipped"]');
 
     await open("Serration");
-    await expect(toggle).toHaveText("Equipped on (2)");
-    await toggle.click();
+    await expect(equippedTab).toHaveText("Equipped on (2)");
+    await equippedTab.click();
     const rows = (kind: string) => page.locator(`[data-equipped-on-group="${kind}"] li`);
     await expect(rows("warframes")).toHaveText(/Rhino Prime\s*A, C/);
     await expect(rows("weapons")).toHaveText(/Braton Prime\s*B/);
     await page.screenshot({ path: testInfo.outputPath("mod-equipped-on.png") });
 
-    await page.keyboard.press("Escape");
+    await page.locator('[data-inspector-tab="details"]').click();
     await expect(page.locator("[data-equipped-on]")).toHaveCount(0);
-    await expect(toggle).toBeVisible();
-    await page.locator("[data-item-detail] .detail-close").click();
+    await expect(equippedTab).toBeVisible();
+    await page.locator("[data-orderbook-close]").click();
 
     await open("Synth Deconstruct");
-    await expect(toggle).toHaveCount(0);
-    await page.locator("[data-item-detail] .detail-close").click();
+    await expect(equippedTab).toHaveCount(0);
+    await page.locator("[data-orderbook-close]").click();
   });
 
   test("the same mod at another rank lists only its own gear", async () => {
@@ -205,15 +203,14 @@ test.describe("Inventory mod collection", () => {
     await expect(cards).toHaveCount(2);
     const seen: Record<string, string> = {};
     for (const index of [0, 1]) {
-      await cards.nth(index).hover();
-      await cards.nth(index).locator(".expand-link").click();
-      await page.locator("[data-equipped-on-toggle]").click();
+      await cards.nth(index).click();
+      await page.locator('[data-inspector-tab="equipped"]').click();
       const rank = await page
         .locator("[data-equipped-on-rank]")
         .getAttribute("data-equipped-on-rank");
       const rows = page.locator("[data-equipped-on] li span:first-child");
       seen[rank ?? ""] = (await rows.allTextContents()).join("|");
-      await page.locator("[data-item-detail] .detail-close").click();
+      await page.locator("[data-orderbook-close]").click();
     }
     expect(seen).toEqual({ "0": "Orthos Prime", "5": "Braton Prime" });
   });
