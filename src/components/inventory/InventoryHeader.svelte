@@ -20,6 +20,10 @@
   export let selectionMode = false;
   export let selectionEnabled = true;
   export let onToggleSelectionMode: () => void = () => {};
+  export let showSafeToSell = false;
+  export let safeToSell = false;
+  export let safeToSellHint = "";
+  export let onToggleSafeToSell: (enabled: boolean) => void = () => {};
 
   const dispatch = createEventDispatcher<{
     filter: InventoryFilterTab;
@@ -97,6 +101,23 @@
           basicVariant="quick"
           {sortOptions}
         />
+      {/if}
+      {#if showSafeToSell}
+        <label
+          class="inline-flex min-h-8 cursor-pointer select-none items-center gap-1.5 rounded-[var(--radius-md)] border px-2.5 text-xs font-medium transition-colors {safeToSell
+            ? 'border-accent/60 bg-accent/15 text-text-primary'
+            : 'border-border bg-bg-surface text-text-secondary hover:text-text-primary'}"
+          title={safeToSellHint}
+          data-safe-to-sell
+        >
+          <input
+            type="checkbox"
+            class="cursor-pointer accent-[var(--accent)]"
+            checked={safeToSell}
+            on:change={(e) => onToggleSafeToSell(e.currentTarget.checked)}
+          />
+          <span>{$tr("inventory.safeToSell")}</span>
+        </label>
       {/if}
       {#if selectionEnabled}
         <button

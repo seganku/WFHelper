@@ -899,6 +899,10 @@
     selectionMode={$inventorySelectionMode}
     selectionEnabled={marketTab}
     onToggleSelectionMode={handleToggleSelectionMode}
+    showSafeToSell={SAFE_TO_SELL_TABS.has(filter)}
+    {safeToSell}
+    {safeToSellHint}
+    onToggleSafeToSell={(enabled) => (safeToSell = enabled)}
     on:filter={handleFilterSelect}
     on:toggle={handleToggleFilterPanel}
   >
@@ -918,10 +922,6 @@
           onSelectScope={setValueScope}
           minPlatinum={$inventoryValueMinPlatinum}
           onSelectMinPlatinum={setValueMinPlatinum}
-          showSafeToSell={SAFE_TO_SELL_TABS.has(filter)}
-          {safeToSell}
-          {safeToSellHint}
-          onToggleSafeToSell={(enabled) => (safeToSell = enabled)}
         />
       {:else if sectionId === "inventory.selectionBar"}
         <InventorySelectionBar

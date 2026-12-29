@@ -17,24 +17,10 @@
     /** Per-unit platinum floor applied to both figures; 0 is off. */
     minPlatinum: number;
     onSelectMinPlatinum: (minPlatinum: number) => void;
-    showSafeToSell?: boolean;
-    safeToSell?: boolean;
-    safeToSellHint?: string;
-    onToggleSafeToSell?: (enabled: boolean) => void;
   }
 
-  let {
-    inView,
-    inventory,
-    allTradables,
-    onSelectScope,
-    minPlatinum,
-    onSelectMinPlatinum,
-    showSafeToSell = false,
-    safeToSell = false,
-    safeToSellHint = "",
-    onToggleSafeToSell,
-  }: Props = $props();
+  let { inView, inventory, allTradables, onSelectScope, minPlatinum, onSelectMinPlatinum }: Props =
+    $props();
 
   const PLAT_ICON = PLATINUM_ICON_URL;
   const DUCAT_ICON = STAT_ICON_URLS.ducatsDelta;
@@ -154,23 +140,5 @@
         </button>
       {/each}
     </div>
-
-    {#if showSafeToSell}
-      <label
-        class="inline-flex min-h-7 cursor-pointer select-none items-center gap-1.5 rounded-[var(--radius-md)] border px-2.5 text-xs font-medium transition-colors {safeToSell
-          ? 'border-accent/60 bg-accent/15 text-text-primary'
-          : 'border-border bg-bg-surface text-text-secondary hover:text-text-primary'}"
-        title={safeToSellHint}
-        data-safe-to-sell
-      >
-        <input
-          type="checkbox"
-          class="cursor-pointer accent-[var(--accent)]"
-          checked={safeToSell}
-          onchange={(e) => onToggleSafeToSell?.(e.currentTarget.checked)}
-        />
-        <span>{$tr("inventory.safeToSell")}</span>
-      </label>
-    {/if}
   </div>
 {/if}
