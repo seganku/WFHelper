@@ -1366,7 +1366,6 @@
                     <input
                       type="text"
                       class="settings-input"
-                      inputmode="numeric"
                       autocomplete="off"
                       spellcheck="false"
                       data-discord-ping-input
