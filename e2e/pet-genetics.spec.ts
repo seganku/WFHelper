@@ -98,6 +98,7 @@ test.describe("pet genetics", () => {
     await card.click();
     const panel = page.locator("[data-orderbook-panel]");
     await expect(panel).toBeVisible({ timeout: 15_000 });
+    await panel.locator('[data-inspector-tab="details"]').click();
     return panel;
   }
 

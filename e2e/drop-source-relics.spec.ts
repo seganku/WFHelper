@@ -244,6 +244,7 @@ test("item details list a held relic first before Relics has ever opened", async
     const card = page.locator(`[data-inventory-card="${part.parentUniqueName}"]`);
     await expect(card).toBeVisible({ timeout: 30_000 });
     await card.click();
+    await page.locator('[data-inspector-tab="details"]').click();
     await page
       .locator(".detail-components button", { has: page.getByText(part.name, { exact: true }) })
       .click();
@@ -317,6 +318,7 @@ test("an ingredient lists sources the item data no longer carries", async () => 
       const card = page.locator(`[data-inventory-card="${parent}"]`);
       await expect(card).toBeVisible({ timeout: 30_000 });
       await card.click();
+      await page.locator('[data-inspector-tab="details"]').click();
       await page
         .locator(".detail-components button", { has: page.getByText(name, { exact: true }) })
         .first()
