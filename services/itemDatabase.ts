@@ -15,6 +15,7 @@ import { WIKI_ITEM_ART } from "../config/shared/wikiItemArt";
 import { WIKI_MOD_ART, WIKI_MOD_ART_BY_NAME } from "../config/shared/wikiModArt";
 import {
   buildModInfo,
+  extractMaxRankStats,
   rendererModDrops,
   RENDERER_DROP_LIMIT,
   type ModInfo,
@@ -214,6 +215,10 @@ interface ItemEntry extends MarketAcquisition {
   isBuildComponent?: boolean;
   componentOf?: string;
   mod?: ModInfo;
+  /** Mods & Arcanes: sanitized max-rank effect lines from WFCD `levelStats`. */
+  maxRankStats?: string[];
+  /** PEP fallback compatName when WFCD `mod.compat` is unavailable. */
+  compatName?: string;
   /** The drops a mod sends the renderer: every source tag covered by an own drop. */
   rendererDrops?: DropEntry[];
 }
@@ -386,6 +391,14 @@ function loadPublicExportPlus(): number {
           description: resolveName(item.description) || "",
           productCategory: item.productCategory || null,
           ducats: pepDucats,
+          ...(exportKey === "ExportUpgrades" &&
+          typeof item.compatName === "string" &&
+          item.compatName.trim()
+            ? { compatName: item.compatName.trim() }
+            : {}),
+          ...(exportKey === "ExportUpgrades" && typeof item.type === "string" && item.type.trim()
+            ? { type: item.type.trim() }
+            : {}),
           _source: "pep",
         };
         pepCount++;
@@ -466,6 +479,13 @@ function loadWfcdItems(): number {
       if (modInfo) {
         wfcdEntry.mod = modInfo;
         wfcdEntry.rendererDrops = rendererModDrops<DropEntry>(item);
+      }
+      const maxRankStats =
+        item.category === "Mods" || item.category === "Arcanes"
+          ? extractMaxRankStats(item.levelStats)
+          : undefined;
+      if (maxRankStats) {
+        wfcdEntry.maxRankStats = maxRankStats;
       }
 
       wfcdItemsByUniqueName[item.uniqueName] = wfcdEntry;
@@ -660,6 +680,9 @@ function loadWfcdItems(): number {
           existing.mod = modInfo;
           existing.rendererDrops = wfcdEntry.rendererDrops;
         }
+        if (maxRankStats) {
+          existing.maxRankStats = maxRankStats;
+        }
         if (!existing.productCategory && item.productCategory) {
           existing.productCategory = item.productCategory;
         }
@@ -711,6 +734,7 @@ function shareModInfoBySameName(): void {
     const donor = donors.get(item.name.toLowerCase())?.entry;
     if (!donor?.mod) continue;
     item.mod = donor.mod;
+    if (!item.maxRankStats && donor.maxRankStats) item.maxRankStats = donor.maxRankStats;
     if (donor.rendererDrops) item.rendererDrops = donor.rendererDrops;
   }
 }
@@ -1395,6 +1419,8 @@ export function getRendererLookup(): Record<string, RendererItemEntry> {
       ),
       wikiaUrl: item.wikiaUrl || null,
       ...(item.mod ? { mod: item.mod } : {}),
+      ...(item.maxRankStats ? { maxRankStats: item.maxRankStats } : {}),
+      ...(item.compatName ? { compatName: item.compatName } : {}),
       ...(recipesByResultType[key] ? { recipe: recipesByResultType[key] } : {}),
       ...(reusableBlueprints.has(key) ? { reusableBlueprint: true } : {}),
       ...(resultTypeByBlueprint[key] && itemsByUniqueName[resultTypeByBlueprint[key]]

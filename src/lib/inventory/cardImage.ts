@@ -1,4 +1,5 @@
 import { FORMA_ICON_URL } from "../assetUrls.js";
+import type { WikiImageFallbacks } from "../deImageFallback.js";
 import type { InventoryViewItem } from "../inventoryMarket.js";
 import { itemLabel } from "../itemLabel.js";
 
@@ -19,25 +20,41 @@ export function itemImageFirstSource(src: string | null | undefined, alt: string
   return src || (/\bforma\b/i.test(alt) ? FORMA_ICON_URL : null);
 }
 
-/** Start with the fallback when there is no first source to emit an error. */
-export function shouldStartWithItemImageFallback(
-  firstSrc: string | null,
-  secondSrc: string | null,
-  failed: boolean,
-  useFallbackSrc: boolean,
-): boolean {
-  return firstSrc === null && !!secondSrc && !failed && !useFallbackSrc;
-}
+/**
+ * Ordered, deduplicated URL candidates for ItemImage:
+ * 1. primary source (`src` or Forma fallback)
+ * 2. Forma fallback (when different from primary)
+ * 3. caller-supplied `fallbackSrc`
+ * 4. Warframe Wiki framed card fallback (by URL for `fallbackSrc`/`src`, then by English name)
+ * 5. DE Public Export flat texture fallback (for `fallbackSrc` or `src`)
+ */
+export function buildItemImageCandidates(args: {
+  src?: string | null;
+  fallbackSrc?: string | null;
+  alt: string;
+  auditKey?: string | null;
+  deFallbacks: ReadonlyMap<string, string>;
+  wikiFallbacks: Pick<WikiImageFallbacks, "byUrl" | "byName">;
+}): string[] {
+  const { src = null, fallbackSrc = null, alt, auditKey = null, deFallbacks, wikiFallbacks } = args;
+  const out: string[] = [];
+  const push = (url: string | null | undefined): void => {
+    if (url && !out.includes(url)) out.push(url);
+  };
 
-/** True when a fallback that arrived after the image failed (its store was still
- *  loading) is worth one try: new, not the failed source, not already failed. */
-export function shouldRetryItemImageFallback(
-  failed: boolean,
-  src: string | null,
-  secondSrc: string | null,
-  lastFailedFallback: string | null,
-): boolean {
-  return failed && !!secondSrc && secondSrc !== src && secondSrc !== lastFailedFallback;
+  push(itemImageFirstSource(src, alt));
+  push(itemImageFirstSource(null, alt));
+  push(fallbackSrc);
+  if (fallbackSrc) push(wikiFallbacks.byUrl.get(fallbackSrc));
+  if (src) push(wikiFallbacks.byUrl.get(src));
+
+  const nameKey = (auditKey || alt).trim().toLowerCase();
+  if (nameKey) push(wikiFallbacks.byName.get(nameKey));
+
+  if (fallbackSrc) push(deFallbacks.get(fallbackSrc));
+  if (src) push(deFallbacks.get(src));
+
+  return out;
 }
 
 /** ItemImage props for an inventory card or list row. The missing-icon filter

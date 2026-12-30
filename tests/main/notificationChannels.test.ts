@@ -434,6 +434,25 @@ describe("dispatch routing", () => {
     });
   });
 
+  it("pings only the configured Discord role when prefixed with &", async () => {
+    const ROLE_ID = "987654321098765432";
+    const channels = await importChannels();
+    seedConfig({
+      webhooks: { discord: DISCORD_URL },
+      sources: { worldState: { native: true, webhook: true } },
+      discordPingUserId: `&${ROLE_ID}`,
+    });
+
+    channels.dispatch({ source: "worldState", title: "@everyone", body: "<@&42> <@1234> ping" });
+
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const sent = JSON.parse(String(fetchMock.mock.calls[0][1].body)) as Record<string, unknown>;
+    expect(sent).toEqual({
+      content: `<@&${ROLE_ID}> **@everyone**\n<@&42> <@1234> ping`,
+      allowed_mentions: { parse: [], roles: [ROLE_ID] },
+    });
+  });
+
   it("keeps the ping inside Discord's content limit", async () => {
     const channels = await importChannels();
     seedConfig({
@@ -795,6 +814,26 @@ describe("configuration storage", () => {
     seedConfig({ webhooks: { discord: DISCORD_URL }, discordPingUserId: "<@&42>" });
 
     expect((await importChannels()).getChannelState().discordPingUserId).toBe("");
+  });
+
+  it("accepts &roleId and <@&roleId> normalized to &roleId and persists across reload", async () => {
+    const ROLE_ID = "987654321098765432";
+    const channels = await importChannels();
+
+    for (const raw of ["&1234", "<@&42>"]) {
+      expect(channels.setDiscordPingUserId(raw)).toEqual({ ok: false, error: "invalid-user-id" });
+    }
+    expect(channels.setDiscordPingUserId(` &${ROLE_ID} `)).toMatchObject({
+      ok: true,
+      state: { discordPingUserId: `&${ROLE_ID}` },
+    });
+    expect((await importChannels()).getChannelState().discordPingUserId).toBe(`&${ROLE_ID}`);
+
+    expect(channels.setDiscordPingUserId(`<@&${ROLE_ID}>`)).toMatchObject({
+      ok: true,
+      state: { discordPingUserId: `&${ROLE_ID}` },
+    });
+    expect((await importChannels()).getChannelState().discordPingUserId).toBe(`&${ROLE_ID}`);
   });
 
   it("masks the saved URL and never returns the secret", async () => {

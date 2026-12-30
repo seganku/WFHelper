@@ -47,12 +47,22 @@
   import { tr } from "../lib/i18n.js";
   import EditLayoutBar from "../components/layout/EditLayoutBar.svelte";
   import LayoutGrid from "../components/layout/LayoutGrid.svelte";
-  import { parsedItems, wfmItems, inventoryData, itemDb, foundryData } from "../stores/data.js";
+  import {
+    parsedItems,
+    wfmItems,
+    inventoryData,
+    itemDb,
+    foundryData,
+    componentOwnership,
+  } from "../stores/data.js";
   import { masteryData } from "../stores/mastery.js";
   import { marketOrders } from "../stores/market.js";
   import { ensureMarketOrdersLoaded } from "../lib/marketOrdersSync.js";
   import { attachPartMasteryFlags, buildPartMasteryResolver } from "../lib/parentMastery.js";
   import { foundryClaimableProducts } from "../lib/inventory/foundryResources.js";
+  import { filterSafeToSellArcanes } from "../lib/inventory/arcaneSafeToSell.js";
+  import { filterSafeToSellMods } from "../lib/inventory/modSafeToSell.js";
+  import { safeToList } from "../lib/inventory/safetyRules.js";
   import { relicDb } from "../stores/relics.js";
   import InventoryHeader from "../components/inventory/InventoryHeader.svelte";
   import InventoryGrid from "../components/inventory/InventoryGrid.svelte";
@@ -90,7 +100,9 @@
     matchesSearch,
   } from "../lib/filters.js";
   import { itemLabel } from "../lib/itemLabel.js";
+  import { buildParsedItemFromDb } from "../lib/parsedItemFromDb.js";
   import { buildDetailKeys } from "../lib/inventory/detailKeys.js";
+  import type { ParsedItem } from "../types/inventory.js";
   import { setRootOf } from "../lib/inventory/fullSets.js";
   import {
     computeInventoryValueTotals,
@@ -132,7 +144,11 @@
     showUnownedInventory,
   } from "../stores/preferences.js";
   import { activeItem, activeRelic } from "../stores/modals.js";
-  import { inventorySafetyContext, inventorySafetyVerdicts } from "../stores/inventorySafety.js";
+  import {
+    inventorySafetyContext,
+    inventorySafetyVerdicts,
+    verdictFor,
+  } from "../stores/inventorySafety.js";
   import {
     bulkSellOpen,
     clearSelection,
@@ -235,6 +251,59 @@
   /** Last ticked row; shift-click extends the selection from here. */
   let selectionAnchor: string | null = null;
   let orderBookPanelOpen = false;
+  const SAFE_TO_SELL_TABS: ReadonlySet<InventoryFilterTab> = new Set([
+    "everything",
+    "all_parts",
+    "mods",
+    "arcanes",
+    "full_sets",
+  ]);
+  let safeToSell = false;
+
+  function safetyVerdictFor(item: InventoryViewItem) {
+    return verdictFor(item, $inventorySafetyVerdicts) ?? safeToList(item, $inventorySafetyContext);
+  }
+
+  function applySafeToSell(
+    items: InventoryViewItem[],
+    allTabItems: InventoryViewItem[],
+    activeTab: InventoryFilterTab,
+  ): InventoryViewItem[] {
+    if (activeTab === "arcanes") {
+      return filterSafeToSellArcanes(items, allTabItems);
+    }
+    if (activeTab === "mods") {
+      return filterSafeToSellMods(items, allTabItems, safetyVerdictFor);
+    }
+    if (activeTab === "all_parts" || activeTab === "full_sets") {
+      return items.filter((item) => safetyVerdictFor(item).safe > 0);
+    }
+    if (activeTab === "everything") {
+      const allArcanes = allTabItems.filter((item) => item.inventoryGroup === "arcanes");
+      const allMods = allTabItems.filter((item) => item.inventoryGroup === "mods");
+      const result: InventoryViewItem[] = [];
+      for (const item of items) {
+        if (item.inventoryGroup === "arcanes") {
+          result.push(...filterSafeToSellArcanes([item], allArcanes));
+        } else if (item.inventoryGroup === "mods") {
+          result.push(...filterSafeToSellMods([item], allMods, safetyVerdictFor));
+        } else if (safetyVerdictFor(item).safe > 0) {
+          result.push(item);
+        }
+      }
+      return result;
+    }
+    return items;
+  }
+
+  $: safeToSellHint =
+    filter === "arcanes"
+      ? $tr("inventory.arcanes.safeToSellHint")
+      : filter === "mods"
+        ? $tr("inventory.mods.safeToSellHint")
+        : filter === "all_parts" || filter === "full_sets"
+          ? $tr("inventory.parts.safeToSellHint")
+          : $tr("inventory.safeToSellHint");
   const FILTERS = INVENTORY_FILTERS;
   const inventoryFilters = sharedFilters("inventory");
 
@@ -358,6 +427,23 @@
     missingItems.length > 0 ? [...$parsedItems, ...missingItems] : $parsedItems,
   );
 
+  function findParsedItem(item: InventoryViewItem | null): ParsedItem | null {
+    if (!item) return null;
+    const cardKey = item.internalName;
+    const parsed =
+      $parsedItems.find((entry) => entry.inventoryKey === cardKey) ??
+      $parsedItems.find((entry) => entry.internalName === cardKey) ??
+      missingItems.find((entry) => entry.inventoryKey === cardKey);
+    if (parsed) return { ...parsed, marketSlug: item.marketSlug };
+    const dbKey = item.uniqueName || cardKey;
+    const dbEntry = dbKey ? ($itemDb || {})[dbKey] : null;
+    if (!dbEntry) return null;
+    return {
+      ...buildParsedItemFromDb(dbKey, dbEntry, $componentOwnership),
+      marketSlug: item.marketSlug,
+    };
+  }
+
   function handleItemExpand(item: InventoryViewItem): void {
     // Relic cards open the reward breakdown, matching the Relics tab.
     const relicGroup = relicGroupForUniqueName($relicDb, item.internalName);
@@ -365,13 +451,9 @@
       activeRelic.set(relicGroup);
       return;
     }
-    const cardKey = item.internalName;
-    const parsed =
-      $parsedItems.find((entry) => entry.inventoryKey === cardKey) ??
-      $parsedItems.find((entry) => entry.internalName === cardKey) ??
-      missingItems.find((entry) => entry.inventoryKey === cardKey);
+    const parsed = findParsedItem(item);
     // Base items predate hydration - carry the slug so the modal prices by it.
-    if (parsed) activeItem.set({ ...parsed, marketSlug: item.marketSlug });
+    if (parsed) activeItem.set(parsed);
   }
 
   function closeOrderBookPanel(): void {
@@ -655,24 +737,25 @@
   $: selectedItem = selectedInternalName
     ? tabItems.find((entry) => entry.internalName === selectedInternalName) || null
     : null;
+  $: selectedParsedItem = selectedItem ? findParsedItem(selectedItem) : null;
   $: partMastery = buildPartMasteryResolver(
     $itemDb,
     $masteryData,
     foundryClaimableProducts($foundryData, Date.now()),
   );
-  $: masteredTabItems = attachPartMasteryFlags(
-    searchableTabItems,
-    partMastery,
-    $inventorySafetyVerdicts,
-  );
+  $: masteredTabItems = attachPartMasteryFlags(searchableTabItems, partMastery);
   $: effectiveFilters = effectiveInventoryFilters($inventoryFilters, $showUnownedInventory);
   $: sortedTabItems = applySharedFiltersAndSort(masteredTabItems, effectiveFilters);
-  $: filtered =
+  $: tabFilteredItems =
     filter === "full_sets" && hiddenSetCategories.length > 0
       ? sortedTabItems.filter((item) => enabledSetCategories.has(setCategoryFor(item, $itemDb)))
       : showsModCollection
         ? sortedTabItems.filter((item) => matchesModFilters(item, $itemDb, modFilters))
         : sortedTabItems;
+  $: filtered =
+    safeToSell && SAFE_TO_SELL_TABS.has(filter)
+      ? applySafeToSell(tabFilteredItems, tabItems, filter)
+      : tabFilteredItems;
   $: visibleItems =
     $devMode && missingIconsOnly
       ? filtered.filter((item) => inventoryCardShowsPlaceholder(item, $placeholderIcons))
@@ -772,7 +855,6 @@
     let active = 0;
     if (state.orderPlaced !== "all") active++;
     if (state.mastered !== "all") active++;
-    if (state.spares !== "all") active++;
     if (state.vaulted !== "all") active++;
     if (state.partType !== "all") active++;
     if (state.favorite !== "all") active++;
@@ -817,6 +899,10 @@
     selectionMode={$inventorySelectionMode}
     selectionEnabled={marketTab}
     onToggleSelectionMode={handleToggleSelectionMode}
+    showSafeToSell={SAFE_TO_SELL_TABS.has(filter)}
+    {safeToSell}
+    {safeToSellHint}
+    onToggleSafeToSell={(enabled) => (safeToSell = enabled)}
     on:filter={handleFilterSelect}
     on:toggle={handleToggleFilterPanel}
   >
@@ -891,7 +977,7 @@
       {:else}
         <div
           class="grid grid-cols-1 items-start gap-3 {orderBookPanelOpen
-            ? 'min-[1101px]:grid-cols-[minmax(0,1fr)_360px]'
+            ? 'min-[1101px]:grid-cols-[minmax(0,1fr)_400px]'
             : ''}"
         >
           <div class="min-w-0" data-tour="inventory-grid">
@@ -993,7 +1079,11 @@
           </div>
 
           {#if orderBookPanelOpen}
-            <InventoryOrderBookPanel item={selectedItem} onClose={closeOrderBookPanel} />
+            <InventoryOrderBookPanel
+              item={selectedItem}
+              parsedItem={selectedParsedItem}
+              onClose={closeOrderBookPanel}
+            />
           {/if}
         </div>
       {/if}

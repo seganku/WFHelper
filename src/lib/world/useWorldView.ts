@@ -1,4 +1,5 @@
 import { get } from "svelte/store";
+import type { CycleAlertKey } from "../../../config/runtime/overlaySettings.js";
 
 import {
   cycleTimeDisplay,
@@ -58,8 +59,6 @@ const BOUNTY_ORDER: Record<string, number> = {
   TauFornaxJunkyard: 7,
   TauFornaxCasino: 8,
 };
-
-type CycleAlertKey = "earth" | "cetus" | "vallis" | "cambion" | "duviri";
 
 // Labels stay as keys so the caller can resolve them reactively with $tr.
 export const FISSURE_MODE_OPTIONS: ReadonlyArray<{ value: FissureMode; labelKey: MessageKey }> = [
@@ -222,7 +221,6 @@ export function buildWorldTimes({
   sortie,
   steelPath,
   duviri,
-  earth,
   cetus,
   vallis,
   cambion,
@@ -235,7 +233,6 @@ export function buildWorldTimes({
   sortie: WorldState["sortie"];
   steelPath: WorldState["steelPath"];
   duviri: WorldState["duviriCycle"];
-  earth: CycleData;
   cetus: CycleData;
   vallis: CycleData;
   cambion: CycleData;
@@ -255,7 +252,6 @@ export function buildWorldTimes({
     sortie: timeTo(parseIsoDate(sortie?.expiry) || nextDailyResetUtc(), nowMs),
     steelPath: timeTo(parseIsoDate(steelPath?.expiry ?? undefined) || nextWeeklyResetUtc(), nowMs),
     duviri: timeToStrict(duviriExpiry, nowMs),
-    earth: cycleTimeDisplay(earth.timeLeft, earth.expiry, nowMs),
     cetus: cycleTimeDisplay(cetus.timeLeft, cetus.expiry, nowMs),
     vallis: cycleTimeDisplay(vallis.timeLeft, vallis.expiry, nowMs),
     cambion: cycleTimeDisplay(cambion.timeLeft, cambion.expiry, nowMs),
@@ -279,13 +275,15 @@ export function buildFissureRows(
       if ((parseIsoDate(f.expiry)?.getTime() || 0) <= nowCoarseMs + FISSURE_EXPIRY_GUARD_MS) {
         return false;
       }
-      // Railjack = every Void Storm. Tau = Fornax and Perita, normal and Steel Path,
-      // which also stay in Normal/Steel/All like any node. Normal/Steel split
-      // standard fissures by isHard; "all" merges them, Void Storms excluded.
+      // Railjack = every Void Storm. Tau = Fornax and Perita (normal and Steel Path),
+      // shown only under Tau and All (excluded from Normal and Steel Path).
+      // Normal/Steel split standard non-Tau fissures by isHard; "all" merges standard
+      // and Tau fissures while keeping Void Storms in their own tab.
       if (mode === "railjack") return f.isStorm === true;
       if (mode === "tau") return f.isTau === true;
       if (f.isStorm === true) return false;
       if (mode === "all") return true;
+      if (f.isTau === true) return false;
       return mode === "steel" ? f.isHard === true : f.isHard !== true;
     })
     .sort((a, b) => {
@@ -303,7 +301,6 @@ export function buildFissureRows(
 }
 
 export function buildCycleRows({
-  earth,
   cetus,
   vallis,
   cambion,
@@ -313,7 +310,6 @@ export function buildCycleRows({
   nowCoarseMs,
   t,
 }: {
-  earth: CycleData;
   cetus: CycleData;
   vallis: CycleData;
   cambion: CycleData;
@@ -323,7 +319,6 @@ export function buildCycleRows({
   nowCoarseMs: number;
   t: (key: MessageKey) => string;
 }) {
-  const earthLabel = t(earth.isDay ? "world.cycle.day" : "world.cycle.night");
   const cetusLabel = t(cetus.isDay ? "world.cycle.day" : "world.cycle.night");
   const vallisLabel = t(vallis.isWarm ? "world.cycle.warm" : "world.cycle.cold");
   const cambionState = (cambion.active || "").toString().toLowerCase();
@@ -337,16 +332,6 @@ export function buildCycleRows({
           ? cambionState.charAt(0).toUpperCase() + cambionState.slice(1)
           : t("common.unknown");
   const rows = [
-    {
-      key: "earth" as const,
-      src: PLANET_ICON_PATHS.earth,
-      t: earth,
-      time: times.earth,
-      stateLabel: earthLabel,
-      stateClass: earth.isDay ? "day" : "night",
-      nextLabel: t(earth.isDay ? "world.cycle.night" : "world.cycle.day"),
-      urgent: isUrgent(earth.expiry, earth.activation, undefined, nowCoarseMs),
-    },
     {
       key: "cetus" as const,
       src: PLANET_ICON_PATHS.cetus,

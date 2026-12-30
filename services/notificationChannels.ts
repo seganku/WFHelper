@@ -70,11 +70,17 @@ function emptyConfig(): StoredChannelConfig {
   };
 }
 
-/** Empty clears the ping; null is anything that is not a Discord user ID. */
+const DISCORD_ROLE_PING = /^&(\d{17,20})$/;
+const DISCORD_ROLE_MENTION = /^<@&(\d{17,20})>$/;
+
+/** Empty clears the ping; accepts a user ID or a role ID prefixed with `&` (or `<@&ID>`). */
 function parseDiscordUserId(raw: string): string | null {
   const text = raw.trim();
   if (!text) return "";
-  return DISCORD_USER_ID.test(text) ? text : null;
+  if (DISCORD_USER_ID.test(text)) return text;
+  const roleMatch = DISCORD_ROLE_PING.exec(text) ?? DISCORD_ROLE_MENTION.exec(text);
+  if (roleMatch) return `&${roleMatch[1]}`;
+  return null;
 }
 
 function defaultSources(): Record<NotificationSource, SourceChannelToggles> {
@@ -456,12 +462,18 @@ function buildBody(channel: WebhookChannel, payload: NotificationDispatch, at: s
     const title = payload.title.trim();
     const body = payload.body.trim();
     const content = body ? `**${title}**\n${body}` : `**${title}**`;
-    const userId = load().discordPingUserId;
-    const mention = userId ? `<@${userId}> ` : "";
-    // Item and player names reach Discord verbatim, so only the configured user may be pinged.
+    const target = load().discordPingUserId;
+    const isRole = target.startsWith("&");
+    const id = isRole ? target.slice(1) : target;
+    const mention = id ? (isRole ? `<@&${id}> ` : `<@${id}> `) : "";
+    // Item and player names reach Discord verbatim, so only the configured user/role may be pinged.
     return JSON.stringify({
       content: mention + content.slice(0, DISCORD_CONTENT_LIMIT - mention.length),
-      allowed_mentions: userId ? { parse: [], users: [userId] } : { parse: [] },
+      allowed_mentions: id
+        ? isRole
+          ? { parse: [], roles: [id] }
+          : { parse: [], users: [id] }
+        : { parse: [] },
     });
   }
   const generic: Record<string, unknown> = {

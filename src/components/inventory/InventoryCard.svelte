@@ -150,7 +150,7 @@
         if (canSelect) dispatch("toggle", { item, shiftKey: event.shiftKey });
       }}
     />
-  {:else if canExpand}
+  {:else if canExpand && item.inventoryGroup === "relics"}
     <button
       type="button"
       class="expand-link absolute top-1.5 right-1.5 z-10 inline-flex items-center rounded border border-border bg-bg-deep/45 px-1.5 py-0.5 font-display text-xs font-semibold text-text-secondary opacity-0 transition-[opacity,color,border-color] duration-100 group-hover:opacity-100 hover:text-accent hover:border-accent-dim"

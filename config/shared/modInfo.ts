@@ -198,3 +198,35 @@ export function buildModInfo(row: ModRow): ModInfo | undefined {
     sources: sourceTags(ownDrops(row) as RowDrop[]),
   };
 }
+
+/**
+ * Extracts and sanitizes the max-rank effect lines from a WFCD `levelStats` array.
+ * Returns undefined when no non-empty stat strings exist.
+ */
+export function extractMaxRankStats(levelStats: unknown): string[] | undefined {
+  if (!Array.isArray(levelStats) || levelStats.length === 0) return undefined;
+  for (let i = levelStats.length - 1; i >= 0; i--) {
+    const entry = levelStats[i];
+    if (!isRecord(entry) || !Array.isArray(entry.stats)) continue;
+    const cleaned: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of entry.stats) {
+      if (typeof raw !== "string") continue;
+      const lines = raw
+        .replace(/<LINE_SEPARATOR>/g, "\n")
+        .replace(/\\r\\n|\\n|\\r/g, "\n")
+        .replace(/\r\n?/g, "\n")
+        .replace(/<\/?[A-Z0-9_]+>/g, "")
+        .split("\n");
+      for (const line of lines) {
+        const normalized = line.replace(/\s+/g, " ").trim();
+        if (normalized && !seen.has(normalized)) {
+          seen.add(normalized);
+          cleaned.push(normalized);
+        }
+      }
+    }
+    if (cleaned.length > 0) return cleaned;
+  }
+  return undefined;
+}

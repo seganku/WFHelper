@@ -45,7 +45,6 @@ export type FilterControlId =
   | "sort"
   | "orderPlaced"
   | "mastered"
-  | "spares"
   | "vaultedChips"
   | "partType"
   | "favorite"
@@ -69,7 +68,6 @@ export interface SharedFiltersState {
   sortDirection: SortDirection;
   orderPlaced: YesNoFilterMode;
   mastered: YesNoFilterMode;
-  spares: YesNoFilterMode;
   vaulted: YesNoFilterMode;
   partType: PartTypeFilterMode;
   favorite: YesNoFilterMode;

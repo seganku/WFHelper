@@ -9,8 +9,8 @@ import {
 } from "./electronTestHarness";
 
 // FILTER_CONTROL_SUPPORT.inventory: search and sort from the header bar plus the
-// ten advanced controls, all editable from either bar's popover.
-const INVENTORY_CONTROLS = 12;
+// nine advanced controls, all editable from either bar's popover.
+const INVENTORY_CONTROLS = 11;
 
 function toggles(page: Page): Locator {
   return page.locator('[data-filter-customize-toggle="inventory"]');

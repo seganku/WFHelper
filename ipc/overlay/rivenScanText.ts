@@ -1,3 +1,4 @@
+import { getGameLocale } from "../../services/gameLocale";
 import { levenshteinDistance } from "../../services/rewardScannerUtils";
 import {
   isSpanishQualifierLine,
@@ -159,8 +160,15 @@ const NUMBER_END = String.raw`(?!\.?\d|[A-Za-z](?![A-Za-z]))`;
 const X_VALUE = new RegExp(String.raw`x\s*(\d+\.?\d*)` + NUMBER_END, "gi");
 const SIGNED_VALUE = new RegExp(String.raw`[+\-\u2013]\s*(\d+\.?\d*)` + NUMBER_END, "g");
 
+function isSpanishClient(): boolean {
+  return getGameLocale() === "es";
+}
+
 function preprocessOcrText(raw: string): string {
-  let text = translateSpanishRivenText(raw).replace(TRAIT_LOCK_TAIL, "$1");
+  let text = (isSpanishClient() ? translateSpanishRivenText(raw) : raw).replace(
+    TRAIT_LOCK_TAIL,
+    "$1",
+  );
   // The padlock leading a locked stat can read as a digit ("8 +99,5%"); glued to a
   // multiplier, "8x1,51" collapsed to "81.51" and the stat lost its value.
   text = text.replace(/^\d(?=x\s*\d)/gim, "");
@@ -560,7 +568,10 @@ const MIN_DROPPED_STAT_NAME_CHARS = 3;
 export function looksLikeWholeStatLine(line: string): boolean {
   if (!looksStatLike(line)) return false;
   // "x2 for Hea Attacks" / "x2 para arcos" are wrapped qualifiers, not stats.
-  if ((/\bx\d+\s*fo/i.test(line) && !/[+\-–]\s*\d/.test(line)) || isSpanishQualifierLine(line)) {
+  if (
+    (/\bx\d+\s*fo/i.test(line) && !/[+\-–]\s*\d/.test(line)) ||
+    (isSpanishClient() && isSpanishQualifierLine(line))
+  ) {
     return false;
   }
   return (line.match(/[A-Za-z]/g)?.length ?? 0) >= MIN_DROPPED_STAT_NAME_CHARS;

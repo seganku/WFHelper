@@ -21,6 +21,7 @@
   import type { RelicNeedLevel } from "../../../config/shared/relicNeed.js";
   import { formatNeedChance } from "../../lib/relic/relicNeed.js";
   import { relicVarziaHint } from "../../lib/relic/relicDropLocations.js";
+  import { relicSearchRewardKey } from "../../../config/shared/relicSearch.js";
 
   interface RowEvData {
     plat: number | null;
@@ -44,6 +45,7 @@
   /** Varzia sells this relic this week. */
   export let varzia = false;
   export let rewardIcons: RelicReward[] = [];
+  export let highlightedRewardKey: string | null = null;
   export let plain = false;
   export let ownedCount: (group: RelicGroup, quality: RelicQuality) => number;
   export let rewardMark: (reward: RelicReward) => RewardMark;
@@ -198,6 +200,8 @@
     {#each rewardIcons as reward, rewardIndex}
       <RewardMarkSwatch
         mark={rewardMarks[rewardIndex]}
+        highlighted={highlightedRewardKey !== null &&
+          relicSearchRewardKey(reward) === highlightedRewardKey}
         cls="relic-reward-preview-icon"
         title={rewardTitles[rewardIndex]}
       >

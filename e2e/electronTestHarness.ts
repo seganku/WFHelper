@@ -296,23 +296,36 @@ export function selectOptionValues(select: Locator): Promise<string[]> {
  *  null clears the stored theme so the default scale comes back. */
 export async function setFontScale(page: Page, scale: number | null): Promise<void> {
   await page.evaluate((value) => {
-    if (value === null) localStorage.removeItem("wf_theme_settings");
-    else
-      localStorage.setItem(
-        "wf_theme_settings",
-        JSON.stringify({ version: 1, fontSizes: { globalScale: value } }),
-      );
+    const write = () => {
+      if (value === null) localStorage.removeItem("wf_theme_settings");
+      else
+        localStorage.setItem(
+          "wf_theme_settings",
+          JSON.stringify({ version: 1, fontSizes: { globalScale: value } }),
+        );
+    };
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    write();
+    // Overwrite again on unload so a pending debounced theme save cannot win the reload race.
+    window.addEventListener("beforeunload", write, { once: true });
   }, scale);
   await page.reload();
   await page.waitForSelector("#sidebar", { state: "visible", timeout: 90_000 });
-  const expectedPx = Math.round(15 * (scale ?? 1));
+  const targetScale = scale ?? 1;
+  const expectedPx = Math.round(15 * targetScale);
+  const expectedRootPx = 15 * targetScale;
   await pollValue(
     () =>
       page.evaluate(() => {
         const bar = document.querySelector<HTMLElement>("[data-status-bar]");
-        return bar ? Math.round(bar.getBoundingClientRect().height) : 0;
+        return {
+          barHeight: bar ? Math.round(bar.getBoundingClientRect().height) : 0,
+          rootPx: parseFloat(getComputedStyle(document.documentElement).fontSize) || 0,
+        };
       }),
-    (height) => Math.abs(height - Math.round((expectedPx * 28) / 15)) <= 1,
+    ({ barHeight, rootPx }) =>
+      Math.abs(barHeight - Math.round((expectedPx * 28) / 15)) <= 1 &&
+      Math.abs(rootPx - expectedRootPx) <= 0.25,
   );
 }
 
@@ -424,7 +437,7 @@ export async function stopElectron(app: ElectronApplication): Promise<void> {
       try {
         process.getBuiltinModule("node:inspector").close();
       } finally {
-        electronApp.quit();
+        setTimeout(() => electronApp.quit(), 50);
       }
     });
   })

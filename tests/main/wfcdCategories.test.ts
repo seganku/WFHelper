@@ -53,8 +53,15 @@ describe("trimWfcdRow", () => {
       name: "Serration",
       tradable: true,
       tags: ["a", "b"],
+      levelStats: [{ stats: ["x"] }],
     });
-    expect(Object.keys(out ?? {})).toEqual(["uniqueName", "name", "tradable", "tags"]);
+    expect(Object.keys(out ?? {})).toEqual([
+      "uniqueName",
+      "name",
+      "tradable",
+      "tags",
+      "levelStats",
+    ]);
     expect(Object.keys(WFCD_ROW_FIELDS)[0]).toBe("uniqueName");
   });
 

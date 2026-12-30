@@ -14,7 +14,6 @@
   const { nowMs, nowCoarseMs }: Props = $props();
 
   const wd = $derived($worldData);
-  const earth = $derived(wd?.earthCycle ?? {});
   const cetus = $derived(wd?.cetusCycle ?? {});
   const vallis = $derived(wd?.vallisCycle ?? {});
   const cambion = $derived(wd?.cambionCycle ?? {});
@@ -30,7 +29,6 @@
       sortie: wd?.sortie,
       steelPath: wd?.steelPath,
       duviri,
-      earth,
       cetus,
       vallis,
       cambion,
@@ -40,7 +38,6 @@
 
   const rows = $derived(
     buildCycleRows({
-      earth,
       cetus,
       vallis,
       cambion,

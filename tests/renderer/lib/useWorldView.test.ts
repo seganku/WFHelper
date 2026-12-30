@@ -45,7 +45,7 @@ describe("buildFissureRows in all mode", () => {
     expect(nodes(railjack)).toEqual(["Meso Storm", "Neo Hard Storm"]);
   });
 
-  it("lists Tau fissures, normal and Steel Path, in the tau mode and keeps them in the others", () => {
+  it("lists Tau fissures only under tau and all, not normal, steel, or railjack", () => {
     const withTau: Fissure[] = [
       ...FISSURES,
       {
@@ -68,9 +68,16 @@ describe("buildFissureRows in all mode", () => {
       "Survival, Fornax",
       "Coral, Perita",
     ]);
-    expect(nodes(buildFissureRows(withTau, "normal", NOW, NOW))).toContain("Coral, Perita");
-    expect(nodes(buildFissureRows(withTau, "steel", NOW, NOW))).toContain("Survival, Fornax");
+    expect(nodes(buildFissureRows(withTau, "all", NOW, NOW))).toContain("Coral, Perita");
+    expect(nodes(buildFissureRows(withTau, "all", NOW, NOW))).toContain("Survival, Fornax");
+    expect(nodes(buildFissureRows(withTau, "normal", NOW, NOW))).not.toContain("Coral, Perita");
+    expect(nodes(buildFissureRows(withTau, "normal", NOW, NOW))).not.toContain("Survival, Fornax");
+    expect(nodes(buildFissureRows(withTau, "steel", NOW, NOW))).not.toContain("Coral, Perita");
+    expect(nodes(buildFissureRows(withTau, "steel", NOW, NOW))).not.toContain("Survival, Fornax");
     expect(nodes(buildFissureRows(withTau, "railjack", NOW, NOW))).not.toContain("Coral, Perita");
+    expect(nodes(buildFissureRows(withTau, "railjack", NOW, NOW))).not.toContain(
+      "Survival, Fornax",
+    );
   });
 
   it("orders by tier then by expiry, same as the single-mode lists", () => {

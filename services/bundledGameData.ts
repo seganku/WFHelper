@@ -63,6 +63,7 @@ export interface WfcdItem {
   isAugment?: boolean;
   fusionLimit?: number;
   excludeFromCodex?: boolean;
+  levelStats?: Array<{ stats?: string[] }>;
 }
 
 // Left out of the installer by package.json build.files.

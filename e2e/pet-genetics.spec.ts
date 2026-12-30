@@ -95,34 +95,34 @@ test.describe("pet genetics", () => {
   async function openKubrowDetails(page: Page) {
     const card = page.locator(`[data-inventory-card="${SUNIKA}"]`);
     await expect(card).toHaveCount(1, { timeout: 15_000 });
-    await card.hover();
-    await card.locator(".expand-link").click();
-    const modal = page.locator(".detail-panel").first();
-    await expect(modal).toBeVisible({ timeout: 15_000 });
-    return modal;
+    await card.click();
+    const panel = page.locator("[data-orderbook-panel]");
+    await expect(panel).toBeVisible({ timeout: 15_000 });
+    await panel.locator('[data-inspector-tab="details"]').click();
+    return panel;
   }
 
   test("shows a hatched Kubrow as a companion row", async () => {
     const page = harness!.page;
-    const modal = await openKubrowDetails(page);
-    await expect(modal.locator("[data-pet-genetics]")).toHaveAttribute("data-pet-species", SUNIKA);
-    await expect(modal.locator("[data-detail-category]")).toHaveAttribute(
+    const panel = await openKubrowDetails(page);
+    await expect(panel.locator("[data-pet-genetics]")).toHaveAttribute("data-pet-species", SUNIKA);
+    await expect(panel.locator("[data-detail-category]")).toHaveAttribute(
       "data-detail-category",
       "companions",
     );
-    await page.keyboard.press("Escape");
+    await page.locator("[data-orderbook-close]").click();
   });
 
   test("renders the genetics with colour swatches and the stored imprint", async () => {
     const page = harness!.page;
-    const modal = await openKubrowDetails(page);
+    const panel = await openKubrowDetails(page);
 
-    const genetics = modal.locator("[data-pet-genetics]");
+    const genetics = panel.locator("[data-pet-genetics]");
     await expect(genetics).toBeVisible({ timeout: 15_000 });
     await expect(genetics.locator("[data-pet-instance]")).toHaveCount(1);
     expect(await genetics.locator("[data-pet-swatch]").count()).toBeGreaterThanOrEqual(4);
     await expect(genetics.locator("[data-pet-imprint]")).toHaveCount(1);
 
-    await page.keyboard.press("Escape");
+    await page.locator("[data-orderbook-close]").click();
   });
 });

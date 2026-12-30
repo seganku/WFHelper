@@ -313,6 +313,38 @@ describe("overlay settings controller", () => {
     ).toBe(60);
   });
 
+  it("migrates legacy cycleAlerts booleans to per-state keys", () => {
+    const { controller } = buildController();
+
+    expect(
+      controller.normalizeOverlaySettings({
+        cycleAlerts: { earth: true, vallis: true, cambion: true, duviri: false },
+      }).cycleAlerts,
+    ).toEqual({
+      cetusDay: true,
+      cetusNight: true,
+      vallisWarm: true,
+      vallisCold: true,
+      cambionFass: true,
+      cambionVome: true,
+      duviri: false,
+    });
+
+    expect(
+      controller.normalizeOverlaySettings({
+        cycleAlerts: { cetus: true, cetusDay: false, vallis: false, vallisCold: true },
+      }).cycleAlerts,
+    ).toEqual({
+      cetusDay: false,
+      cetusNight: true,
+      vallisWarm: false,
+      vallisCold: true,
+      cambionFass: false,
+      cambionVome: false,
+      duviri: false,
+    });
+  });
+
   it("normalizes the Market Alert notification click action", () => {
     const { controller } = buildController();
 

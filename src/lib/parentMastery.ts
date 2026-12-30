@@ -1,7 +1,6 @@
 import { componentUniqueNameAliases } from "../../config/shared/componentNames.js";
 import { foundryClaimableProducts } from "./inventory/foundryResources.js";
 import { componentParentOf } from "./inventory/partConsumers.js";
-import type { SafetyVerdictLookup } from "./inventory/safetyRules.js";
 import { buildMasteryLookup, inheritedMasteryFacts, normalizeLookupKey } from "./masteryLookup.js";
 import type { MasteryFacts } from "./masteryLookup.js";
 import type { FoundryData, ItemDbEntry, MasteryData } from "../types/inventory.js";
@@ -12,7 +11,6 @@ interface RowLike {
   parentMastered?: boolean;
   parentOwned?: boolean;
   parentClaimable?: boolean;
-  spare?: boolean;
 }
 
 interface PartMasteryFlags {
@@ -23,8 +21,6 @@ interface PartMasteryFlags {
   /** The build this row feeds is finished in the foundry and unclaimed. Unset
    *  rather than false, so a row keeps the shape the mastery pass gave it. */
   parentClaimable?: boolean;
-  /** The row is a build component, the only kind the Spares filter is about. */
-  component?: true;
 }
 
 type PartMasteryResolver = (row: RowLike) => PartMasteryFlags;
@@ -108,10 +104,7 @@ export function buildPartMasteryResolver(
       dbEntryFor(itemDb, nameIndex.get(normalizeLookupKey(row.name)));
     const parent = resolved ? componentParentOf(resolved.uniqueName, itemDb) : null;
     if (parent) {
-      return {
-        ...partFlags(inheritedMasteryFacts(lookup, itemDb, parent, itemDb[parent]?.name), parent),
-        component: true,
-      };
+      return partFlags(inheritedMasteryFacts(lookup, itemDb, parent, itemDb[parent]?.name), parent);
     }
     const facts = inheritedMasteryFacts(
       lookup,
@@ -151,18 +144,12 @@ export function sharedPartMasteryResolver(
 export function attachPartMasteryFlags<T extends RowLike>(
   rows: T[],
   resolve: PartMasteryResolver,
-  verdicts?: SafetyVerdictLookup,
 ): T[] {
   return rows.map((row) => {
-    const { component, ...flags } = resolve(row);
-    const verdict = component && row.internalName ? verdicts?.get(row.internalName) : undefined;
-    if (
-      flags.parentMastered === undefined &&
-      flags.parentClaimable === undefined &&
-      verdict === undefined
-    ) {
+    const flags = resolve(row);
+    if (flags.parentMastered === undefined && flags.parentClaimable === undefined) {
       return row;
     }
-    return { ...row, ...flags, ...(verdict ? { spare: verdict.safe > 0 } : {}) };
+    return { ...row, ...flags };
   });
 }

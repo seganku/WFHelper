@@ -254,7 +254,6 @@
   $: varzia = wd?.vaultTrader || null;
   $: baro = wd?.voidTrader || null;
   $: darvoDeals = wd?.dailyDeals || [];
-  $: earth = wd?.earthCycle || {};
   $: cetus = wd?.cetusCycle || {};
   $: vallis = wd?.vallisCycle || {};
   $: cambion = wd?.cambionCycle || {};
@@ -311,7 +310,6 @@
     sortie,
     steelPath,
     duviri,
-    earth,
     cetus,
     vallis,
     cambion,
@@ -327,7 +325,6 @@
     fissureModeOptions.find((o) => o.value === $worldFissureMode)?.label ?? $tr("common.normal");
 
   $: cycleRows = buildCycleRows({
-    earth,
     cetus,
     vallis,
     cambion,
@@ -523,13 +520,48 @@
             {#if cycleRows.length > 0}
               <div class="grid grid-cols-2 gap-x-5">
                 {#each cycleRows as row}
-                  {@const isAlertable =
-                    row.key === "earth" ||
-                    row.key === "cetus" ||
-                    row.key === "vallis" ||
-                    row.key === "cambion" ||
-                    row.key === "duviri"}
-                  {@const alertOn = isAlertable && !!$overlaySettings.cycleAlerts?.[row.key]}
+                  {@const alerts = $overlaySettings.cycleAlerts}
+                  {@const alertOptions =
+                    row.key === "cetus"
+                      ? [
+                          {
+                            key: "cetusDay" as const,
+                            label: worldLabel($worldLabels, $tr("world.cycle.day")),
+                            active: !!alerts?.cetusDay,
+                          },
+                          {
+                            key: "cetusNight" as const,
+                            label: worldLabel($worldLabels, $tr("world.cycle.night")),
+                            active: !!alerts?.cetusNight,
+                          },
+                        ]
+                      : row.key === "vallis"
+                        ? [
+                            {
+                              key: "vallisWarm" as const,
+                              label: worldLabel($worldLabels, $tr("world.cycle.warm")),
+                              active: !!alerts?.vallisWarm,
+                            },
+                            {
+                              key: "vallisCold" as const,
+                              label: worldLabel($worldLabels, $tr("world.cycle.cold")),
+                              active: !!alerts?.vallisCold,
+                            },
+                          ]
+                        : row.key === "cambion"
+                          ? [
+                              {
+                                key: "cambionFass" as const,
+                                label: worldLabel($worldLabels, $tr("world.cycle.fass")),
+                                active: !!alerts?.cambionFass,
+                              },
+                              {
+                                key: "cambionVome" as const,
+                                label: worldLabel($worldLabels, $tr("world.cycle.vome")),
+                                active: !!alerts?.cambionVome,
+                              },
+                            ]
+                          : [{ key: "duviri" as const, active: !!alerts?.duviri }]}
                   <CycleRow
                     name={cyclePlaceLabel($worldLabels, row.key) ?? titleCase(row.key)}
                     iconSrc={row.src}
@@ -538,8 +570,7 @@
                     nextLabel={worldLabel($worldLabels, row.nextLabel)}
                     time={row.time}
                     urgent={row.urgent}
-                    alertKey={isAlertable ? row.key : null}
-                    {alertOn}
+                    {alertOptions}
                     onToggleAlert={toggleCycleAlert}
                   />
                 {/each}

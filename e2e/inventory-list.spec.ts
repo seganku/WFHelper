@@ -28,7 +28,11 @@ const PARTS = [
 function inventory(): unknown {
   return {
     Suits: [],
-    MiscItems: PARTS.map((part) => ({ ItemType: PART_PREFIX + part, ItemCount: 2 })),
+    MiscItems: [
+      ...PARTS.map((part) => ({ ItemType: PART_PREFIX + part, ItemCount: 2 })),
+      { ItemType: "/Lotus/Types/Game/Projections/T1VoidProjectionGBronze", ItemCount: 2 },
+      { ItemType: "/Lotus/Types/Game/Projections/T1VoidProjectionYBronze", ItemCount: 2 },
+    ],
   };
 }
 
@@ -50,11 +54,18 @@ test.describe("Inventory list view", () => {
     await closeElectronTestHarness(harness);
   });
 
-  test("hovering one card reveals only that card's details button", async () => {
+  test("hovering one relic card reveals only that card's details button", async () => {
+    await expect(page.locator(".item-card .expand-link")).toHaveCount(0);
+
+    await page.locator('[data-tour-tab="relics"]').click();
     const cards = page.locator(".item-card");
+    await expect(cards.first()).toBeVisible({ timeout: 30_000 });
     await cards.nth(0).hover();
     await expect(cards.nth(0).locator(".expand-link")).toHaveCSS("opacity", "1");
     await expect(cards.nth(1).locator(".expand-link")).toHaveCSS("opacity", "0");
+
+    await page.locator('[data-tour-tab="all_parts"]').click();
+    await expect(page.locator(".item-card").first()).toBeVisible({ timeout: 30_000 });
   });
 
   function modeButton(mode: "cards" | "list") {

@@ -994,8 +994,11 @@ app.on("before-quit", (event) => {
     event.preventDefault();
     if (nativeQuitPending) return;
     nativeQuitPending = true;
-    void drainNativeOcr();
-    void Promise.allSettled([eeLogMonitor.dbwinWorkerStopped(), drainGameMemory()]).then(() => {
+    void Promise.allSettled([
+      eeLogMonitor.dbwinWorkerStopped(),
+      drainGameMemory(),
+      drainNativeOcr(),
+    ]).then(() => {
       nativeQuitDone = true;
       app.quit();
     });

@@ -82,6 +82,10 @@ export interface ItemDbEntry {
   reusableBlueprint?: boolean;
   /** Mods only: rarity, set, slot and drop-source tags for the collection filters. */
   mod?: ModInfo;
+  /** Mods & Arcanes: sanitized max-rank effect lines from WFCD `levelStats`. */
+  maxRankStats?: string[];
+  /** PEP fallback compatName when WFCD `mod.compat` is unavailable. */
+  compatName?: string;
   [key: string]: unknown;
 }
 
@@ -195,6 +199,7 @@ export interface ParsedItem extends MarketAcquisition {
   inventoryGroup?: InventoryGroup;
   favorite?: boolean;
   equipped?: boolean;
+  equippedCount?: number;
   equippedIn?: string[];
   leveledUp?: boolean;
   debugReason?: string;

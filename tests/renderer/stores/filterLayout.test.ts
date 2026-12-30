@@ -51,7 +51,7 @@ describe("filter control registry", () => {
   it("gives inventory the advanced controls and no basic-only select", () => {
     const inventory = defaultFilterControlOrder("inventory");
     expect(inventory.slice(0, 2)).toEqual(["search", "sort"]);
-    expect(inventory).toContain("spares");
+    expect(inventory).toContain("mastered");
     expect(inventory).toContain("vaultedChips");
     // The inventory bars never pass basicVariant="full", so these stay off.
     expect(inventory).not.toContain("prime");
@@ -161,19 +161,19 @@ describe("setHidden", () => {
     updateSharedFilters("inventory", {
       search: "loki",
       minimumPlatinum: 40,
-      spares: "yes",
+      mastered: "yes",
       owned: "no",
     });
 
     setHidden("inventory", "search", true);
     setHidden("inventory", "minPlatinum", true);
-    setHidden("inventory", "spares", true);
+    setHidden("inventory", "mastered", true);
     setHidden("inventory", "owned", true);
 
     const state = get(sharedFilters("inventory"));
     expect(state.search).toBe("");
     expect(state.minimumPlatinum).toBe(0);
-    expect(state.spares).toBe("all");
+    expect(state.mastered).toBe("all");
     expect(state.owned).toBe("all");
   });
 
@@ -207,7 +207,7 @@ describe("setHidden", () => {
 
   it("ignores a control the scope does not support", async () => {
     const { filterLayout, setHidden } = await loadModules();
-    setHidden("market", "spares", true);
+    setHidden("market", "mastered", true);
     expect(get(filterLayout("market")).hidden).toEqual([]);
   });
 });

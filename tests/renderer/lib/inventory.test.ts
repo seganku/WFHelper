@@ -1995,3 +1995,37 @@ describe("mod collection facts on an item database entry", () => {
     expect(mod?.inventoryKey).toMatch(/#r0m10$/);
   });
 });
+
+describe("equippedCount tracking on merged arcane stacks", () => {
+  it("counts equipped copies accurately when merging an equipped and unequipped Rank 5 arcane", () => {
+    const energize = "/Lotus/Upgrades/CosmeticEnhancers/Utility/EnergyOnEnergyPickup";
+    const items = parseInventory(
+      {
+        Suits: [
+          {
+            ItemType: "/Lotus/Powersuits/Excalibur/Excalibur",
+            Configs: [{ Upgrades: ["arcane-1"] }],
+          },
+        ],
+        Upgrades: [
+          {
+            ItemType: energize,
+            ItemId: { $oid: "arcane-1" },
+            UpgradeFingerprint: JSON.stringify({ lvl: 5 }),
+          },
+          {
+            ItemType: energize,
+            ItemId: { $oid: "arcane-2" },
+            UpgradeFingerprint: JSON.stringify({ lvl: 5 }),
+          },
+        ],
+      },
+      { [energize]: { name: "Arcane Energize", category: "Arcanes" } },
+    );
+
+    const r5 = items.find((item) => item.inventoryKey === `${energize}#r5m5`);
+    expect(r5?.amount).toBe(2);
+    expect(r5?.equipped).toBe(true);
+    expect(r5?.equippedCount).toBe(1);
+  });
+});

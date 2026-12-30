@@ -45,8 +45,9 @@ test.describe("Inventory safe-to-sell", () => {
     ).toHaveAttribute("data-safe-to-sell", String(OWNED - 2), { timeout: 60_000 });
   });
 
-  test("the detail modal explains every reservation with its build chain", async () => {
-    await page.locator(`[data-inventory-card="${RECEIVER}"] .expand-link`).click();
+  test("the detail tab explains every reservation with its build chain", async () => {
+    await page.locator(`[data-inventory-card="${RECEIVER}"]`).click();
+    await page.locator('[data-inspector-tab="details"]').click();
     const section = page.locator("[data-reserved-section]");
     await expect(section).toBeVisible({ timeout: 15_000 });
     await expect(section.locator('[data-safety-rule="unmasteredRecipe"]')).toHaveCount(1);
@@ -57,7 +58,7 @@ test.describe("Inventory safe-to-sell", () => {
     await expect(claim).toHaveAttribute("data-safety-claim", new RegExp(`^${RECEIVER}`));
     expect(((await claim.getAttribute("data-safety-claim")) ?? "").split(" > ")).toHaveLength(3);
 
-    await page.locator("[data-item-detail] .detail-close").click();
+    await page.locator("[data-orderbook-close]").click();
     await expect(page.locator("[data-reserved-section]")).toHaveCount(0);
   });
 });

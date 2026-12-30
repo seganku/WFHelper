@@ -5,7 +5,6 @@ import {
   buildPartMasteryResolver,
   itemMarksFor,
 } from "../../../src/lib/parentMastery";
-import type { SafetyVerdict } from "../../../src/lib/inventory/safetyRules";
 import type { ItemDbEntry, MasteryData } from "../../../src/types/inventory";
 
 const itemDb = {
@@ -122,7 +121,6 @@ describe("buildPartMasteryResolver", () => {
       parentMastered: true,
       parentOwned: false,
       parentClaimable: true,
-      component: true,
     });
     expect(
       claiming({ name: "Soma Prime Stock", internalName: "/W/SomaPrimeStock" }).parentClaimable,
@@ -137,7 +135,7 @@ describe("buildPartMasteryResolver", () => {
     );
     expect(
       claiming({ name: "Day Aspect Chassis", internalName: "/Types/Recipes/DayAspectChassis" }),
-    ).toEqual({ parentClaimable: true, component: true });
+    ).toEqual({ parentClaimable: true });
   });
 
   it("reads a claimable parent on a set row too", () => {
@@ -153,7 +151,6 @@ describe("buildPartMasteryResolver", () => {
     const claiming = buildPartMasteryResolver(itemDb, null, new Set(["/W/LexPrime"]));
     expect(claiming({ name: "Lex Prime Barrel", internalName: "/W/LexPrimeBarrel" })).toEqual({
       parentClaimable: true,
-      component: true,
     });
   });
 
@@ -161,17 +158,14 @@ describe("buildPartMasteryResolver", () => {
     expect(resolve({ name: "Braton Prime Barrel", internalName: "/W/BratonPrimeBarrel" })).toEqual({
       parentMastered: true,
       parentOwned: true,
-      component: true,
     });
     expect(resolve({ name: "Lex Prime Barrel", internalName: "/W/LexPrimeBarrel" })).toEqual({
       parentMastered: true,
       parentOwned: false,
-      component: true,
     });
     expect(resolve({ name: "Soma Prime Stock", internalName: "/W/SomaPrimeStock" })).toEqual({
       parentMastered: false,
       parentOwned: true,
-      component: true,
     });
   });
 
@@ -234,7 +228,6 @@ describe("attachPartMasteryFlags", () => {
     name: string;
     internalName?: string;
     parentMastered?: boolean;
-    spare?: boolean;
   }
 
   const rows: Row[] = [
@@ -244,31 +237,9 @@ describe("attachPartMasteryFlags", () => {
   ];
 
   it("stamps resolvable rows and leaves the rest untouched", () => {
-    const [barrel, , forma] = attachPartMasteryFlags(rows, resolve);
+    const [barrel, gauntlet, forma] = attachPartMasteryFlags(rows, resolve);
     expect(barrel.parentMastered).toBe(true);
-    expect(barrel.spare).toBeUndefined();
-    expect(forma).toBe(rows[2]);
-  });
-
-  it("reads spare off the safety verdict, so the filter follows the badge", () => {
-    const verdicts = new Map<string, SafetyVerdict>([
-      ["/W/BratonPrimeBarrel", { total: 4, reserved: 0, safe: 4, reservations: [] }],
-      ["/W/AnkyrosPrimeGauntlet", { total: 2, reserved: 2, safe: 0, reservations: [] }],
-    ]);
-    const [barrel, gauntlet, forma] = attachPartMasteryFlags(rows, resolve, verdicts);
-    expect(barrel.spare).toBe(true);
-    expect(gauntlet.spare).toBe(false);
     expect(gauntlet.parentMastered).toBe(false);
-    // No verdict and no masterable owner leaves both filters skipping the row.
     expect(forma).toBe(rows[2]);
-  });
-
-  it("leaves spare unset on rows that are not build components", () => {
-    const withForma: Row[] = [{ name: "Forma", internalName: "/W/Forma" }];
-    const verdicts = new Map<string, SafetyVerdict>([
-      ["/W/Forma", { total: 9, reserved: 1, safe: 8, reservations: [] }],
-    ]);
-    const [forma] = attachPartMasteryFlags(withForma, resolve, verdicts);
-    expect(forma.spare).toBeUndefined();
   });
 });

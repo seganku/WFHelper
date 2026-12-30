@@ -21,9 +21,11 @@ interface ActiveEnemyState {
 
 const itemState = writable<ParsedItem | null>(null);
 const relicState = writable<RelicGroup | null>(null);
+let pendingCraftingTree = false;
 
 /** Shows the breakdown whatever view is remembered, closing any item popup. */
 export function openRelicDetailed(group: RelicGroup): void {
+  pendingCraftingTree = false;
   itemState.set(null);
   relicState.set(group);
 }
@@ -34,10 +36,26 @@ export function openRelicSimple(item: ParsedItem): void {
   itemState.set(item);
 }
 
+/** Opens the item popup directly into its Crafting Tree view. */
+export function openItemCraftingTree(item: ParsedItem): void {
+  pendingCraftingTree = true;
+  setActiveItem(item);
+}
+
+/** Returns and clears whether the next ItemDetailModal open requested Crafting Tree. */
+export function consumePendingCraftingTree(): boolean {
+  const requested = pendingCraftingTree;
+  pendingCraftingTree = false;
+  return requested;
+}
+
 function setActiveItem(item: ParsedItem | null): void {
   const group = item ? redirectItemToRelic(get(relicViewPreference), item, get(relicDb)) : null;
   if (group) openRelicDetailed(group);
-  else itemState.set(item);
+  else {
+    if (!item) pendingCraftingTree = false;
+    itemState.set(item);
+  }
 }
 
 function setActiveRelic(group: RelicGroup | null): void {

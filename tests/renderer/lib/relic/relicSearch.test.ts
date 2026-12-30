@@ -4,6 +4,8 @@ import {
   buildRelicSearchKeywordIndex,
   relicGroupHasMatchingReward,
   relicGroupMatchesSearch,
+  relicSearchRewardKey,
+  resolveUniqueRelicRewardSearchKey,
 } from "../../../../config/shared/relicSearch.js";
 import type { RelicDatabase, RelicGroup } from "../../../../src/types/relics.js";
 
@@ -220,5 +222,140 @@ describe("relicGroupHasMatchingReward", () => {
       }),
     ).toBe(true);
     expect(seen).toEqual(["Braton Prime Barrel", "Saryn Prime Neuroptics"]);
+  });
+});
+
+describe("resolveUniqueRelicRewardSearchKey", () => {
+  const reward = (name: string, urlName: string) => ({
+    name,
+    rarity: "Common",
+    chance: 25,
+    urlName,
+    ducats: 15,
+  });
+
+  const groups: RelicGroup[] = [
+    makeGroup({
+      key: "Axi V1",
+      name: "Axi V1",
+      tier: "Axi",
+      code: "V1",
+      qualities: {
+        intact: {
+          uniqueName: "/Lotus/Relics/AxiV1Intact",
+          rewards: [
+            reward("Vectis Prime Barrel", "vectis_prime_barrel"),
+            reward("Vectis Prime Stock", "vectis_prime_stock"),
+          ],
+        },
+        radiant: {
+          uniqueName: "/Lotus/Relics/AxiV1Radiant",
+          rewards: [
+            reward("Vectis Prime Barrel", "vectis_prime_barrel"),
+            reward("Vectis Prime Stock", "vectis_prime_stock"),
+          ],
+        },
+      },
+    }),
+    makeGroup({
+      key: "Neo V2",
+      name: "Neo V2",
+      tier: "Neo",
+      code: "V2",
+      qualities: {
+        intact: {
+          uniqueName: "/Lotus/Relics/NeoV2Intact",
+          rewards: [
+            reward("Vectis Prime Barrel", "vectis_prime_barrel"),
+            reward("Venka Prime Blueprint", "venka_prime_blueprint"),
+            reward("Braton Prime Barrel", "braton_prime_barrel"),
+          ],
+        },
+      },
+    }),
+  ];
+
+  it("canonicalizes reward keys using urlName when available and falls back to name", () => {
+    expect(relicSearchRewardKey(reward("Vectis Prime Barrel", "vectis_prime_barrel"))).toBe(
+      "vectis prime barrel",
+    );
+    expect(relicSearchRewardKey({ name: "Vectis Prime Barrel", urlName: null })).toBe(
+      "vectis prime barrel",
+    );
+    expect(relicSearchRewardKey({})).toBe("");
+  });
+
+  it("returns the single reward key when a query uniquely identifies one item across relics", () => {
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Vectis prime ba")).toBe(
+      "vectis prime barrel",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Venka Prime Blu")).toBe(
+      "venka prime blueprint",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(groups, "radiant vectis prime ba")).toBe(
+      "vectis prime barrel",
+    );
+  });
+
+  it("returns null for empty, quality-only, relic-only, or ambiguous queries", () => {
+    expect(resolveUniqueRelicRewardSearchKey(groups, "")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(groups, "radiant")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Axi V1")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Vectis Prime")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Barrel")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(groups, "Prime")).toBeNull();
+  });
+
+  it("prefers exact and prefix matches over substring-shadowing rewards", () => {
+    const shadowedGroups: RelicGroup[] = [
+      makeGroup({
+        key: "Lith S1",
+        name: "Lith S1",
+        tier: "Lith",
+        code: "S1",
+        qualities: {
+          intact: {
+            uniqueName: "/Lotus/Relics/LithS1Intact",
+            rewards: [
+              reward("Fang Prime Blade", "fang_prime_blade"),
+              reward("Fang Prime Handle", "fang_prime_handle"),
+              reward("Fang Prime Blueprint", "fang_prime_blueprint"),
+              reward("Sarofang Prime Blade", "sarofang_prime_blade"),
+              reward("Sarofang Prime Handle", "sarofang_prime_handle"),
+              reward("Sarofang Prime Blueprint", "sarofang_prime_blueprint"),
+              reward("Bo Prime Blueprint", "bo_prime_blueprint"),
+              reward("Limbo Prime Blueprint", "limbo_prime_blueprint"),
+              reward("Lex Prime Blueprint", "lex_prime_blueprint"),
+              reward("Aklex Prime Blueprint", "aklex_prime_blueprint"),
+              reward("Forma Blueprint", "forma_blueprint"),
+              reward("2x Forma Blueprint", "2x_forma_blueprint"),
+              reward("Ris", "ris"),
+              reward("Paris Prime Blueprint", "paris_prime_blueprint"),
+            ],
+          },
+        },
+      }),
+    ];
+
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Fang prime bla")).toBe(
+      "fang prime blade",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Fang Prime H")).toBe(
+      "fang prime handle",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Fang Prime Blu")).toBe(
+      "fang prime blueprint",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Fang Prime")).toBeNull();
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Bo Prime Blu")).toBe(
+      "bo prime blueprint",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Lex Prime Blu")).toBe(
+      "lex prime blueprint",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Forma Blueprint")).toBe(
+      "forma blueprint",
+    );
+    expect(resolveUniqueRelicRewardSearchKey(shadowedGroups, "Ris")).toBe("ris");
   });
 });

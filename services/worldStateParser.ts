@@ -35,11 +35,9 @@ const log = withScope("worldStateParser");
 const FETCH_URLS = WORLD_STATE_CONFIG.fetchUrls;
 const ORACLE_WORLDSTATE_URL = WORLD_STATE_CONFIG.oracleWorldStateUrl;
 const ORACLE_BOUNTY_CYCLE_URL = WORLD_STATE_CONFIG.oracleBountyCycleUrl;
-const EARTH_CYCLE_URL = WORLD_STATE_CONFIG.earthCycleUrl;
 const WARFRAMESTAT_BASE_URL = WORLD_STATE_CONFIG.warframestatBaseUrl;
 const FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.fetchTimeoutMs;
 const CYCLE_FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.cycleFetchTimeoutMs;
-const EARTH_CYCLE_FETCH_TIMEOUT_MS = WORLD_STATE_CONFIG.earthCycleFetchTimeoutMs;
 
 // Orb Vallis constants - from browse.wf live.ts updateVallis()
 const VALLIS_EPOCH_MS = new Date(WORLD_STATE_CONFIG.vallisEpochIso).getTime();
@@ -422,50 +420,6 @@ function computeDuviriMoodCycle(nowMs: number = Date.now()): {
     expiry: new Date(moodEnd).toISOString(),
     nextState,
   };
-}
-
-async function fetchEarthCycle(): Promise<{
-  isDay: boolean;
-  timeLeft: string;
-  expiry: string;
-} | null> {
-  try {
-    const data = (await fetchJsonWithTimeout(
-      EARTH_CYCLE_URL,
-      EARTH_CYCLE_FETCH_TIMEOUT_MS,
-    )) as Record<string, unknown>;
-    const earthData = (
-      data && typeof data.earthCycle === "object" ? data.earthCycle : data
-    ) as Record<string, unknown> | null;
-
-    const expiryIsoRaw = typeof earthData?.expiry === "string" ? earthData.expiry : null;
-    const expiryMs = expiryIsoRaw ? Date.parse(expiryIsoRaw) : Number.NaN;
-    if (!Number.isFinite(expiryMs)) {
-      throw new Error("earth cycle missing expiry");
-    }
-
-    let isDay: boolean | null = null;
-    if (typeof earthData?.isDay === "boolean") {
-      isDay = earthData.isDay;
-    } else {
-      const state = String(earthData?.state || earthData?.timeOfDay || "").toLowerCase();
-      if (state === "day") isDay = true;
-      if (state === "night") isDay = false;
-    }
-
-    if (typeof isDay !== "boolean") {
-      throw new Error("earth cycle missing state");
-    }
-
-    return {
-      isDay,
-      timeLeft: typeof earthData?.timeLeft === "string" ? earthData.timeLeft : "",
-      expiry: new Date(expiryMs).toISOString(),
-    };
-  } catch (err) {
-    log.warn("[WorldState] earth cycle fetch failed:", normalizeErrorMessage(err));
-    return null;
-  }
 }
 
 const CIRCUIT_CATEGORIES: ReadonlyArray<[string, string]> = [
@@ -879,8 +833,16 @@ export function parseBountyCycleBounties(data: BountyCycleResponse): unknown[] {
   return result;
 }
 
+function extractCetusExpiryMs(raw: WorldStateRaw | null | undefined): number | null {
+  const missions = Array.isArray(raw?.SyndicateMissions) ? raw.SyndicateMissions : [];
+  const cetus = missions.find((entry) => entry?.Tag === "CetusSyndicate");
+  const ms = Number(cetus?.Expiry?.["$date"]?.["$numberLong"] || 0);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
 async function fetchAndComputeCycles(
   knownChoices: Array<{ category: string; choices: string[] }> = [],
+  fallbackCetusExpiryMs: number | null = null,
 ): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
 
@@ -888,13 +850,12 @@ async function fetchAndComputeCycles(
   const vallisCycle = computeVallisCycle(nowMs);
   const duviriMood = computeDuviriMoodCycle(nowMs);
 
-  // Fetch oracle bounty-cycle, earth cycle and Circuit choices in parallel
-  const [oracleResult, earthResult, duviriChoicesResult] = await Promise.allSettled([
+  // Fetch oracle bounty-cycle and Circuit choices in parallel
+  const [oracleResult, duviriChoicesResult] = await Promise.allSettled([
     fetchJsonWithTimeout(
       ORACLE_BOUNTY_CYCLE_URL,
       CYCLE_FETCH_TIMEOUT_MS,
     ) as Promise<BountyCycleResponse>,
-    fetchEarthCycle(),
     knownChoices.length > 0 ? Promise.resolve(knownChoices) : fetchDuviriChoices(),
   ]);
 
@@ -907,13 +868,9 @@ async function fetchAndComputeCycles(
   let cambionCycle: { active: string; timeLeft: string; expiry: string } | null = null;
   let bountyCycleBounties: unknown[] = [];
   let bountyRotation: string | undefined;
+  let oracleExpiryMs = 0;
   if (oracleResult.status === "fulfilled") {
-    const expiryMs = Number(oracleResult.value.expiry);
-    if (expiryMs) {
-      const { cetus, cambion } = computeCetusCambionCycles(expiryMs, nowMs);
-      cetusCycle = cetus;
-      cambionCycle = cambion;
-    }
+    oracleExpiryMs = Number(oracleResult.value.expiry);
     bountyCycleBounties = parseBountyCycleBounties(oracleResult.value);
     bountyRotation = oracleResult.value.rot || undefined;
   } else {
@@ -923,10 +880,21 @@ async function fetchAndComputeCycles(
     );
   }
 
-  let earthCycle = earthResult.status === "fulfilled" ? earthResult.value : null;
-  if (!earthCycle && cetusCycle) {
-    earthCycle = { isDay: cetusCycle.isDay, timeLeft: "", expiry: cetusCycle.expiry };
+  const expiryMs =
+    Number.isFinite(oracleExpiryMs) && oracleExpiryMs > 0 ? oracleExpiryMs : fallbackCetusExpiryMs;
+  if (expiryMs) {
+    const { cetus, cambion } = computeCetusCambionCycles(expiryMs, nowMs);
+    cetusCycle = cetus;
+    cambionCycle = cambion;
+    if (!(Number.isFinite(oracleExpiryMs) && oracleExpiryMs > 0) && fallbackCetusExpiryMs) {
+      log.info("[WorldState] Cetus/Cambion cycle fell back to SyndicateMissions");
+    }
   }
+
+  // Grineer Forest nodes now share the Plains of Eidolon / Cetus day-night cycle.
+  const earthCycle = cetusCycle
+    ? { isDay: cetusCycle.isDay, timeLeft: cetusCycle.timeLeft ?? "", expiry: cetusCycle.expiry }
+    : null;
 
   return {
     earthCycle,
@@ -1010,8 +978,9 @@ export async function fetchAndParse(): Promise<Record<string, unknown>> {
   const parsedChoices =
     (parsed.duviriCycle as { choices?: Array<{ category: string; choices: string[] }> } | null)
       ?.choices || [];
+  const rawCetusExpiryMs = extractCetusExpiryMs(raw);
   const [cyclesResult, extrasResult] = await Promise.allSettled([
-    fetchAndComputeCycles(parsedChoices),
+    fetchAndComputeCycles(parsedChoices, rawCetusExpiryMs),
     fetchWarframestatExtras(),
   ]);
 
@@ -1032,8 +1001,20 @@ export async function fetchAndParse(): Promise<Record<string, unknown>> {
   }
 
   const nowMs = Date.now();
+  const fallbackCetusCambion = rawCetusExpiryMs
+    ? computeCetusCambionCycles(rawCetusExpiryMs, nowMs)
+    : null;
   const fallbackCycles = cycles || {
+    earthCycle: fallbackCetusCambion
+      ? {
+          isDay: fallbackCetusCambion.cetus.isDay,
+          timeLeft: fallbackCetusCambion.cetus.timeLeft,
+          expiry: fallbackCetusCambion.cetus.expiry,
+        }
+      : null,
+    cetusCycle: fallbackCetusCambion?.cetus ?? null,
     vallisCycle: computeVallisCycle(nowMs),
+    cambionCycle: fallbackCetusCambion?.cambion ?? null,
     duviriCycle: computeDuviriMoodCycle(nowMs),
   };
 
@@ -1251,10 +1232,10 @@ export function parseRaw(raw: WorldStateRaw | null): Record<string, unknown> | n
       const mod = m.Modifier || "";
       const missionTypeRaw = m.MissionType || "";
       const nodeId = nodeIdOf(m.Node);
-      // The game lists every Tau fissure on the normal star chart, even ones the
-      // world state marks Hard; the Steel Path chart shows none there.
+      // Keep the world state's Hard flag on Tau fissures so Steel Path Tau
+      // fissures show their SP badge under the Tau and All tabs.
       const isTau = isTauNode(nodeId);
-      const isHard = !isTau && (m.Hard === true || mod.endsWith("Hard"));
+      const isHard = m.Hard === true || mod.endsWith("Hard");
       const expMs = Number(m.Expiry?.["$date"]?.["$numberLong"] || 0);
       return {
         expiry: expMs ? new Date(expMs).toISOString() : null,

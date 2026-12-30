@@ -482,10 +482,12 @@ describe("world state desktop notifications", () => {
     ctx.overlaySettings = {
       ...OVERLAY_SETTINGS_DEFAULTS,
       cycleAlerts: {
-        earth: true,
-        cetus: false,
-        vallis: false,
-        cambion: false,
+        cetusDay: false,
+        cetusNight: true,
+        vallisWarm: false,
+        vallisCold: false,
+        cambionFass: false,
+        cambionVome: false,
         duviri: false,
       },
       cycleAlertMinutesBefore: 0,
@@ -497,32 +499,47 @@ describe("world state desktop notifications", () => {
     vi.spyOn(worldStateParser, "fetchAndParse")
       .mockResolvedValueOnce({
         fissures: [],
-        earthCycle: { isDay: true, expiry: "2026-04-29T12:00:00.000Z" },
+        cetusCycle: { isDay: true, expiry: "2026-04-29T12:00:00.000Z" },
       })
       .mockResolvedValueOnce({
         fissures: [],
-        earthCycle: { isDay: false, expiry: "2026-04-29T16:00:00.000Z" },
+        cetusCycle: { isDay: false, expiry: "2026-04-29T16:00:00.000Z" },
+      })
+      .mockResolvedValueOnce({
+        fissures: [],
+        cetusCycle: { isDay: true, expiry: "2026-04-29T18:00:00.000Z" },
       });
 
     const handler = registerWorldStateHandler();
     await handler(makeAuthorizedEvent());
     worldStateIpc.__test__.expireCache();
     await handler(makeAuthorizedEvent());
+    worldStateIpc.__test__.expireCache();
+    await handler(makeAuthorizedEvent());
 
+    // Only Night is enabled, so Day -> Night notifies and Night -> Day does not.
     expect(sent).toEqual([
       {
-        title: "Earth Cycle",
+        title: "Cetus Cycle",
         body: "Night has begun.",
       },
     ]);
   });
 
-  async function fireEarthCycleChange(
+  async function fireCetusCycleChange(
     overrides: Partial<OverlaySettings> = {},
   ): Promise<Array<{ title: string; body: string }>> {
     ctx.overlaySettings = {
       ...OVERLAY_SETTINGS_DEFAULTS,
-      cycleAlerts: { earth: true, cetus: false, vallis: false, cambion: false, duviri: false },
+      cycleAlerts: {
+        cetusDay: false,
+        cetusNight: true,
+        vallisWarm: false,
+        vallisCold: false,
+        cambionFass: false,
+        cambionVome: false,
+        duviri: false,
+      },
       cycleAlertMinutesBefore: 0,
       ...overrides,
     } as OverlaySettings;
@@ -533,11 +550,11 @@ describe("world state desktop notifications", () => {
     vi.spyOn(worldStateParser, "fetchAndParse")
       .mockResolvedValueOnce({
         fissures: [],
-        earthCycle: { isDay: true, expiry: "2026-04-29T12:00:00.000Z" },
+        cetusCycle: { isDay: true, expiry: "2026-04-29T12:00:00.000Z" },
       })
       .mockResolvedValueOnce({
         fissures: [],
-        earthCycle: { isDay: false, expiry: "2026-04-29T16:00:00.000Z" },
+        cetusCycle: { isDay: false, expiry: "2026-04-29T16:00:00.000Z" },
       });
 
     const handler = registerWorldStateHandler();
@@ -549,19 +566,19 @@ describe("world state desktop notifications", () => {
 
   it("still reaches the webhook when the legacy notification switch is off", async () => {
     channels.routes = { native: true, webhook: true };
-    const sent = await fireEarthCycleChange({ worldNotificationsEnabled: false });
+    const sent = await fireCetusCycleChange({ worldNotificationsEnabled: false });
 
     expect(sent).toEqual([]);
     expect(channels.webhookSends).toEqual([
-      { source: "worldState", title: "Earth Cycle", body: "Night has begun." },
+      { source: "worldState", title: "Cetus Cycle", body: "Night has begun." },
     ]);
   });
 
   it("sends only the toast when the webhook route is off", async () => {
     channels.routes = { native: true, webhook: false };
-    const sent = await fireEarthCycleChange({ worldNotificationsEnabled: true });
+    const sent = await fireCetusCycleChange({ worldNotificationsEnabled: true });
 
-    expect(sent).toEqual([{ title: "Earth Cycle", body: "Night has begun." }]);
+    expect(sent).toEqual([{ title: "Cetus Cycle", body: "Night has begun." }]);
     expect(channels.webhookSends).toEqual([]);
   });
 
@@ -588,7 +605,15 @@ describe("world state desktop notifications", () => {
     ctx.mainWindow = null;
     ctx.overlaySettings = {
       ...ctx.overlaySettings,
-      cycleAlerts: { earth: false, cetus: false, vallis: true, cambion: false, duviri: false },
+      cycleAlerts: {
+        cetusDay: false,
+        cetusNight: false,
+        vallisWarm: true,
+        vallisCold: false,
+        cambionFass: false,
+        cambionVome: false,
+        duviri: false,
+      },
       cycleAlertMinutesBefore: 3,
     };
     channels.routes = { native: true, webhook: true };
@@ -611,6 +636,53 @@ describe("world state desktop notifications", () => {
     expect(sent).toHaveLength(2);
     expect(sent[1]).toEqual({ title: "Orb Vallis Cycle", body: "Warm cycle has begun." });
     expect(channels.webhookSends.map(({ title, body }) => ({ title, body }))).toEqual(sent);
+  });
+
+  it("notifies on both rotations when both state bells are enabled and respects pre-cycle lead filtering", async () => {
+    ctx.overlaySettings = {
+      ...OVERLAY_SETTINGS_DEFAULTS,
+      cycleAlerts: {
+        cetusDay: true,
+        cetusNight: true,
+        vallisWarm: false,
+        vallisCold: false,
+        cambionFass: false,
+        cambionVome: false,
+        duviri: false,
+      },
+      cycleAlertMinutesBefore: 3,
+    } as OverlaySettings;
+    const sent: Array<{ title: string; body: string }> = [];
+    worldStateIpc.__test__.setDesktopNotificationSender((title, body) =>
+      sent.push({ title, body }),
+    );
+    const soon = new Date(Date.now() + 2 * 60_000).toISOString();
+    vi.spyOn(worldStateParser, "fetchAndParse")
+      .mockResolvedValueOnce({
+        fissures: [],
+        cetusCycle: { isDay: true, expiry: soon },
+      })
+      .mockResolvedValueOnce({
+        fissures: [],
+        cetusCycle: { isDay: false, expiry: "2026-04-29T16:00:00.000Z" },
+      })
+      .mockResolvedValueOnce({
+        fissures: [],
+        cetusCycle: { isDay: true, expiry: "2026-04-29T18:00:00.000Z" },
+      });
+
+    const handler = registerWorldStateHandler();
+    await handler(makeAuthorizedEvent());
+    worldStateIpc.__test__.expireCache();
+    await handler(makeAuthorizedEvent());
+    worldStateIpc.__test__.expireCache();
+    await handler(makeAuthorizedEvent());
+
+    expect(sent).toEqual([
+      { title: "Cetus Cycle", body: "Night in ~2 mins." },
+      { title: "Cetus Cycle", body: "Night has begun." },
+      { title: "Cetus Cycle", body: "Day has begun." },
+    ]);
   });
 });
 
