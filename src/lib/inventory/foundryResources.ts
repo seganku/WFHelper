@@ -91,6 +91,16 @@ export function classifyForFoundry(
   if (PET_PART_PATH.test(joinedPath)) return "Companion";
 
   // Before the Warframe branch: Archwing suits live under /Powersuits/ as well.
+  // Some regular weapons (e.g. Corufell / Corufell Prime) sit under /Archwing/
+  // paths while carrying an explicit weapon productCategory like "Melee".
+  const hasExplicitWeaponSlot =
+    productCategory === "longguns" ||
+    productCategory === "pistols" ||
+    productCategory === "melee" ||
+    parentProductCategory === "longguns" ||
+    parentProductCategory === "pistols" ||
+    parentProductCategory === "melee";
+
   if (
     productCategory === "spacesuits" ||
     productCategory === "spaceguns" ||
@@ -100,7 +110,7 @@ export function classifyForFoundry(
     parentProductCategory === "spacemelee" ||
     category.startsWith("arch") ||
     parentCategory.startsWith("arch") ||
-    /\/(archwing|spacesuits|spaceguns|spacemelee)\//.test(joinedPath)
+    (!hasExplicitWeaponSlot && /\/(archwing|spacesuits|spaceguns|spacemelee)\//.test(joinedPath))
   )
     return "Archwing";
 
