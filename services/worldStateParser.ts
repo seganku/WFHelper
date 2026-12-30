@@ -833,8 +833,16 @@ export function parseBountyCycleBounties(data: BountyCycleResponse): unknown[] {
   return result;
 }
 
+function extractCetusExpiryMs(raw: WorldStateRaw | null | undefined): number | null {
+  const missions = Array.isArray(raw?.SyndicateMissions) ? raw.SyndicateMissions : [];
+  const cetus = missions.find((entry) => entry?.Tag === "CetusSyndicate");
+  const ms = Number(cetus?.Expiry?.["$date"]?.["$numberLong"] || 0);
+  return Number.isFinite(ms) && ms > 0 ? ms : null;
+}
+
 async function fetchAndComputeCycles(
   knownChoices: Array<{ category: string; choices: string[] }> = [],
+  fallbackCetusExpiryMs: number | null = null,
 ): Promise<Record<string, unknown>> {
   const nowMs = Date.now();
 
@@ -860,13 +868,9 @@ async function fetchAndComputeCycles(
   let cambionCycle: { active: string; timeLeft: string; expiry: string } | null = null;
   let bountyCycleBounties: unknown[] = [];
   let bountyRotation: string | undefined;
+  let oracleExpiryMs = 0;
   if (oracleResult.status === "fulfilled") {
-    const expiryMs = Number(oracleResult.value.expiry);
-    if (expiryMs) {
-      const { cetus, cambion } = computeCetusCambionCycles(expiryMs, nowMs);
-      cetusCycle = cetus;
-      cambionCycle = cambion;
-    }
+    oracleExpiryMs = Number(oracleResult.value.expiry);
     bountyCycleBounties = parseBountyCycleBounties(oracleResult.value);
     bountyRotation = oracleResult.value.rot || undefined;
   } else {
@@ -874,6 +878,17 @@ async function fetchAndComputeCycles(
       "[WorldState] oracle bounty-cycle fetch failed:",
       normalizeErrorMessage(oracleResult.reason),
     );
+  }
+
+  const expiryMs =
+    Number.isFinite(oracleExpiryMs) && oracleExpiryMs > 0 ? oracleExpiryMs : fallbackCetusExpiryMs;
+  if (expiryMs) {
+    const { cetus, cambion } = computeCetusCambionCycles(expiryMs, nowMs);
+    cetusCycle = cetus;
+    cambionCycle = cambion;
+    if (!(Number.isFinite(oracleExpiryMs) && oracleExpiryMs > 0) && fallbackCetusExpiryMs) {
+      log.info("[WorldState] Cetus/Cambion cycle fell back to SyndicateMissions");
+    }
   }
 
   // Grineer Forest nodes now share the Plains of Eidolon / Cetus day-night cycle.
@@ -963,8 +978,9 @@ export async function fetchAndParse(): Promise<Record<string, unknown>> {
   const parsedChoices =
     (parsed.duviriCycle as { choices?: Array<{ category: string; choices: string[] }> } | null)
       ?.choices || [];
+  const rawCetusExpiryMs = extractCetusExpiryMs(raw);
   const [cyclesResult, extrasResult] = await Promise.allSettled([
-    fetchAndComputeCycles(parsedChoices),
+    fetchAndComputeCycles(parsedChoices, rawCetusExpiryMs),
     fetchWarframestatExtras(),
   ]);
 
@@ -985,8 +1001,20 @@ export async function fetchAndParse(): Promise<Record<string, unknown>> {
   }
 
   const nowMs = Date.now();
+  const fallbackCetusCambion = rawCetusExpiryMs
+    ? computeCetusCambionCycles(rawCetusExpiryMs, nowMs)
+    : null;
   const fallbackCycles = cycles || {
+    earthCycle: fallbackCetusCambion
+      ? {
+          isDay: fallbackCetusCambion.cetus.isDay,
+          timeLeft: fallbackCetusCambion.cetus.timeLeft,
+          expiry: fallbackCetusCambion.cetus.expiry,
+        }
+      : null,
+    cetusCycle: fallbackCetusCambion?.cetus ?? null,
     vallisCycle: computeVallisCycle(nowMs),
+    cambionCycle: fallbackCetusCambion?.cambion ?? null,
     duviriCycle: computeDuviriMoodCycle(nowMs),
   };
 
