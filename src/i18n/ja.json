@@ -1591,6 +1591,8 @@
   "settings.marketAlertClickOpen": "マーケットアラートで該当の出品を開く",
   "settings.marketAlertClickCopy": "ささやきをクリップボードにコピー",
   "settings.tradeDesktopNotifications": "取引時にデスクトップ通知",
+  "settings.tradeNotificationsWfmOnly": "warframe.marketの出品と一致する場合のみ通知",
+  "settings.tradeNotificationsWfmOnlyHint": "サインインが必要です。自動完了がオフでも、自分の出品と一致する取引のみ通知します。",
   "notifications.title": "通知履歴",
   "notifications.open": "通知履歴を開く",
   "notifications.empty": "まだ何もありません",

@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 import {
   closeElectronTestHarness,
+  restartElectronTestHarness,
   type ElectronTestHarness,
   launchElectronTestHarness,
 } from "./electronTestHarness";
@@ -194,4 +195,27 @@ test("an emptied notification duration saves the default, not the floor", async 
     await input.blur();
     await expect(input).toHaveValue("5");
   }
+});
+
+test("the WFM-only trade notification setting persists after restart", async () => {
+  const { page } = harness;
+  await closeHistory(page);
+  await page.locator('#sidebar [data-view="settings"]').click();
+  await page.locator('[data-tour-tab="notifications"]').click();
+  const setting = page.locator('[data-setting="trade-notifications-wfm-only"] input');
+  await expect(setting).not.toBeChecked();
+  await setting.check();
+  await expect
+    .poll(
+      async () =>
+        (await page.evaluate(() => window.api.getOverlaySettings())).tradeNotificationsWfmOnly,
+    )
+    .toBe(true);
+
+  harness = await restartElectronTestHarness(harness);
+  await harness.page.locator('#sidebar [data-view="settings"]').click();
+  await harness.page.locator('[data-tour-tab="notifications"]').click();
+  await expect(
+    harness.page.locator('[data-setting="trade-notifications-wfm-only"] input'),
+  ).toBeChecked();
 });

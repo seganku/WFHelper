@@ -229,6 +229,20 @@ describe("overlay settings controller", () => {
     expect(normalized.autoCloseWfmOrders).toBe(false);
   });
 
+  it("defaults to all trade notifications and preserves the WFM-only setting", () => {
+    const { controller } = buildController();
+
+    expect(controller.normalizeOverlaySettings({}).tradeNotificationsWfmOnly).toBe(false);
+    expect(
+      controller.normalizeOverlaySettings({ tradeNotificationsWfmOnly: true })
+        .tradeNotificationsWfmOnly,
+    ).toBe(true);
+    expect(
+      controller.normalizeOverlaySettings({ tradeNotificationsWfmOnly: false })
+        .tradeNotificationsWfmOnly,
+    ).toBe(false);
+  });
+
   it("keeps WFM presence automation off by default and snaps the hold duration", () => {
     const { controller } = buildController();
 

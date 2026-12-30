@@ -88,6 +88,8 @@ export interface OverlaySettings {
   tradeNotificationSeconds: number;
   /** Also raise an OS notification on a trade; the in-game toast shows either way. */
   tradeDesktopNotificationsEnabled: boolean;
+  /** Show trade notifications only when one of the user's WFM listings matches. */
+  tradeNotificationsWfmOnly: boolean;
   /** Seconds a Windows notification stays on screen. Windows only: the toast is
    *  raised as an alarm so it breaks through Focus Assist until we pull it back. */
   windowsNotificationSeconds: number;
@@ -184,6 +186,7 @@ export const OVERLAY_SETTINGS_DEFAULTS = Object.freeze({
   tradeNotificationSeconds: 5,
   // Off by default: the in-game toast already covers the common case.
   tradeDesktopNotificationsEnabled: false,
+  tradeNotificationsWfmOnly: false,
   windowsNotificationSeconds: 5,
   marketAlertClickAction: "open" as MarketAlertClickAction,
   relicRewardsOverlayEnabled: true,

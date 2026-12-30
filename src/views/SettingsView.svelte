@@ -346,6 +346,7 @@
     "tradeRepHotkey",
     "tradeNotificationSeconds",
     "tradeDesktopNotificationsEnabled",
+    "tradeNotificationsWfmOnly",
     "windowsNotificationSeconds",
     "marketAlertClickAction",
     "tradeNotificationOverlayEnabled",
@@ -1276,6 +1277,18 @@
                 <input
                   type="checkbox"
                   bind:checked={form.tradeDesktopNotificationsEnabled}
+                  on:change={autoSave}
+                />
+              </SettingsRow>
+
+              <SettingsRow
+                label={$tr("settings.tradeNotificationsWfmOnly")}
+                hint={$tr("settings.tradeNotificationsWfmOnlyHint")}
+                dataSetting="trade-notifications-wfm-only"
+              >
+                <input
+                  type="checkbox"
+                  bind:checked={form.tradeNotificationsWfmOnly}
                   on:change={autoSave}
                 />
               </SettingsRow>

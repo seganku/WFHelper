@@ -680,6 +680,8 @@
   "settings.marketAlertClickOpen": "Treffer in Markt-Alarmen öffnen",
   "settings.marketAlertClickCopy": "Flüsternachricht kopieren",
   "settings.tradeDesktopNotifications": "Desktop-Benachrichtigung bei Handel",
+  "settings.tradeNotificationsWfmOnly": "Nur bei passenden warframe.market-Angeboten benachrichtigen",
+  "settings.tradeNotificationsWfmOnlyHint": "Anmeldung erforderlich. Nur bei passenden eigenen Angeboten benachrichtigen, auch wenn automatisches Schließen ausgeschaltet ist.",
   "notifications.title": "Benachrichtigungsverlauf",
   "notifications.open": "Benachrichtigungsverlauf öffnen",
   "notifications.empty": "Noch nichts vorhanden",

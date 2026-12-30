@@ -1516,6 +1516,8 @@
   "settings.marketAlertClickOpen": "Abrir el resultado en Alertas de mercado",
   "settings.marketAlertClickCopy": "Copiar el susurro al portapapeles",
   "settings.tradeDesktopNotifications": "Notificación de escritorio al comerciar",
+  "settings.tradeNotificationsWfmOnly": "Notificar solo si coincide un anuncio de warframe.market",
+  "settings.tradeNotificationsWfmOnlyHint": "Requiere iniciar sesión. Solo notifica intercambios que coincidan con tus anuncios, incluso si el cierre automático está desactivado.",
   "notifications.title": "Historial de notificaciones",
   "notifications.open": "Abrir el historial de notificaciones",
   "notifications.empty": "Aún no hay nada aquí",

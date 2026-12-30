@@ -1649,6 +1649,8 @@
   "settings.marketAlertClickOpen": "Open hit in Market Alerts",
   "settings.marketAlertClickCopy": "Copy whisper to clipboard",
   "settings.tradeDesktopNotifications": "Desktop notification on trade",
+  "settings.tradeNotificationsWfmOnly": "Only notify for matched warframe.market listings",
+  "settings.tradeNotificationsWfmOnlyHint": "Requires sign-in. Only trades matching your own listings notify, even when automatic closing is off.",
   "notifications.title": "Notification history",
   "notifications.open": "Open notification history",
   "notifications.empty": "Nothing here yet",

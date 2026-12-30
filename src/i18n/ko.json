@@ -1550,6 +1550,8 @@
   "settings.marketAlertClickOpen": "마켓 알림에서 항목 열기",
   "settings.marketAlertClickCopy": "귓속말 클립보드에 복사",
   "settings.tradeDesktopNotifications": "거래 시 데스크톱 알림",
+  "settings.tradeNotificationsWfmOnly": "일치하는 warframe.market 등록이 있을 때만 알림",
+  "settings.tradeNotificationsWfmOnlyHint": "로그인이 필요합니다. 자동 마감이 꺼져 있어도 내 등록과 일치하는 거래만 알립니다.",
   "notifications.title": "알림 기록",
   "notifications.open": "알림 기록 열기",
   "notifications.empty": "아직 아무것도 없습니다",

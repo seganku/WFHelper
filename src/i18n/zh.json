@@ -1634,6 +1634,8 @@
   "settings.marketAlertClickOpen": "在市场提醒中打开记录",
   "settings.marketAlertClickCopy": "复制密语到剪贴板",
   "settings.tradeDesktopNotifications": "交易时发送桌面通知",
+  "settings.tradeNotificationsWfmOnly": "仅在匹配 warframe.market 订单时通知",
+  "settings.tradeNotificationsWfmOnlyHint": "需要登录。即使关闭自动完成订单，也只通知与自己订单匹配的交易。",
   "notifications.title": "通知历史",
   "notifications.open": "打开通知历史",
   "notifications.empty": "这里还没有内容",
