@@ -1,6 +1,7 @@
 // The rule is the shareable half an export carries; MarketAlertBinding
 // (device-local) never leaves the machine.
 
+import { sanitizeWfmSlug } from "./textNormalize";
 import { TAG_TO_WFM_URL_NAME } from "./wfmRivenVocabulary";
 import { whisperVariantSuffix } from "./wfmOrders";
 
@@ -400,7 +401,11 @@ function parseRivenMatch(value: unknown): MarketAlertParseResult<RivenAlertMatch
   if (!isPlainObject(value)) return fail("riven must be an object");
   const unknownKey = rejectUnknownKeys(value, RIVEN_INPUT_KEYS);
   if (unknownKey) return fail(`riven ${unknownKey}`);
-  if (!isSlug(value.weaponUrlName)) return fail("riven weaponUrlName is not a slug");
+  // WFM's own rule, not SLUG_PATTERN: one riven weapon slug carries parentheses.
+  const weaponUrlName = sanitizeWfmSlug(value.weaponUrlName);
+  if (!weaponUrlName || weaponUrlName !== value.weaponUrlName) {
+    return fail("riven weaponUrlName is not a slug");
+  }
 
   const requirePositive = readAttributeList(value, "requirePositive");
   if (!requirePositive.ok) return fail(`riven ${requirePositive.error}`);
@@ -414,7 +419,7 @@ function parseRivenMatch(value: unknown): MarketAlertParseResult<RivenAlertMatch
   if (!statuses.ok) return fail(`riven ${statuses.error}`);
 
   const match: RivenAlertMatch = {
-    weaponUrlName: value.weaponUrlName,
+    weaponUrlName,
     requirePositive: requirePositive.value,
     excludeAttributes: excludeAttributes.value,
     statBounds: statBounds.value,

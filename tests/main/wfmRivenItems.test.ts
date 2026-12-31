@@ -27,6 +27,7 @@ import {
   getRivenWeaponSlugs,
   isRivenWeaponSlug,
   resetRivenItemsForTest,
+  resolveRivenMarketSlug,
 } from "../../services/wfmRivenItems";
 
 const CACHE_FILE = "wfm-riven-items.json";
@@ -148,6 +149,21 @@ describe("wfmRivenItems", () => {
 
     expect(await first).toBe(await second);
     expect(mocks.requestMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("resolves a weapon to the slug the cached list has it under", () => {
+    writeCache(Date.now(), {
+      "dark_split_sword_(dual_swords)": "Dark Split-Sword",
+      boar: "Boar",
+    });
+
+    expect(resolveRivenMarketSlug("Dark Split-Sword")).toBe("dark_split_sword_(dual_swords)");
+    expect(resolveRivenMarketSlug("Boar Prime")).toBe("boar");
+    expect(resolveRivenMarketSlug("Rubico")).toBe("rubico");
+  });
+
+  it("resolves to the family slug when no list is cached", () => {
+    expect(resolveRivenMarketSlug("Boar Prime")).toBe("boar");
   });
 
   describe("getCachedRivenWeaponName", () => {

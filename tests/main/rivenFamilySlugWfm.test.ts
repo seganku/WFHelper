@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   getAllRivenWeaponNames,
+  getWeaponNameForFamilySlug,
+  isMeleeWeaponSlug,
   getRivenFamilySlug,
   getWeaponNameByUniqueName,
 } from "../../services/rivenData";
+import { gradeWfmContract } from "../../services/rivenGrading";
 
 // warframe.market's own riven weapon list, captured from GET /v2/riven/weapons.
 // It is the only authority on the slug an auction is keyed by, and it carries
@@ -29,6 +32,16 @@ describe("getRivenFamilySlug against the warframe.market riven weapon list", () 
       if (derived !== entry.slug) wrong.push(`${name}: derived ${derived}, WFM ${entry.slug}`);
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("maps the class-qualified slug back to its weapon", () => {
+    const slug = "dark_split_sword_(dual_swords)";
+    expect(getWeaponNameForFamilySlug(slug)).toBe("Dark Split-Sword");
+    expect(isMeleeWeaponSlug(slug)).toBe(true);
+    const stats = [{ name: "critical_chance", positive: true, value: 150 }];
+    const graded = gradeWfmContract({ weaponName: slug, modRank: 8, stats });
+    expect(graded).not.toBeNull();
+    expect(graded).toEqual(gradeWfmContract({ weaponName: "Dark Split-Sword", modRank: 8, stats }));
   });
 
   it("spells the ampersand the way WFM does", () => {

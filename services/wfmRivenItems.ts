@@ -1,5 +1,6 @@
 import { createJsonCache } from "./jsonCache";
 import { withScope } from "./logger";
+import { getRivenFamilySlug } from "./rivenData";
 import * as wfmClient from "./wfmClient";
 
 const log = withScope("wfmRivenItems");
@@ -12,8 +13,7 @@ const RIVEN_WEAPONS_PATH = "/riven/weapons";
 
 interface CachePayload {
   fetchedAt: number;
-  /** slug -> English name. Only the keys gate anything; the names are kept so
-   *  the file reads back as something a human can identify. */
+  /** slug -> English name. */
   items: Record<string, string>;
 }
 
@@ -122,14 +122,30 @@ export async function getRivenWeaponSlugs(): Promise<ReadonlySet<string> | null>
   return (await load())?.slugs ?? null;
 }
 
-/** Returns the cached English weapon name for a WFM riven slug, if cached. */
-export function getCachedRivenWeaponName(slug: string): string | null {
+function cachedNames(): Readonly<Record<string, string>> | null {
   if (!_memo && !_diskCacheMissed) {
     const cached = cache.read();
     if (cached) memoize(cached.fetchedAt, cached.items);
     else _diskCacheMissed = true;
   }
-  return _memo?.names[slug] ?? null;
+  return _memo?.names ?? null;
+}
+
+/** Returns the cached English weapon name for a WFM riven slug, if cached. */
+export function getCachedRivenWeaponName(slug: string): string | null {
+  return cachedNames()?.[slug] ?? null;
+}
+
+/** The slug WFM keys this weapon's riven auctions by. It is the family slug,
+ *  except where the cached list has the weapon under another one, such as
+ *  Dark Split-Sword under "dark_split_sword_(dual_swords)". */
+export function resolveRivenMarketSlug(weaponName: string): string {
+  const family = getRivenFamilySlug(weaponName);
+  const names = cachedNames();
+  if (!names || names[family]) return family;
+  const wanted = weaponName.trim().toLowerCase();
+  const listed = Object.entries(names).find(([, name]) => name.toLowerCase() === wanted);
+  return listed?.[0] ?? family;
 }
 
 /** null means the list is unavailable, so callers must fail open rather than

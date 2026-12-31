@@ -5,7 +5,11 @@ import * as rivenGrading from "../services/rivenGrading";
 import * as wfmRivenSearch from "../services/wfmRivenSearch";
 import * as rivenData from "../services/rivenData";
 import * as rivenBestAttributes from "../services/rivenBestAttributes";
-import { getCachedRivenWeaponName, getRivenWeaponSlugs } from "../services/wfmRivenItems";
+import {
+  getCachedRivenWeaponName,
+  getRivenWeaponSlugs,
+  resolveRivenMarketSlug,
+} from "../services/wfmRivenItems";
 import { boundedInt, isObject, stringArray } from "./ipcValidators";
 import { toFiniteNumber } from "../config/shared/numeric";
 import { toNonEmptyString } from "../config/shared/stringValidation";
@@ -141,17 +145,25 @@ function hasVariantAffix(name: string): boolean {
   );
 }
 
+/** One name per family on warframe.market's riven list, or every local riven
+ *  weapon when that list is unavailable. */
 async function rivenMarketWeaponNames(): Promise<string[]> {
   const names = rivenData.getAllRivenWeaponNames();
   const families = await getRivenWeaponSlugs();
   if (!families) return names;
   const byFamily = new Map<string, string>();
   for (const name of names) {
-    const slug = rivenData.getRivenFamilySlug(name);
+    const slug = resolveRivenMarketSlug(name);
     if (!slug || !families.has(slug)) continue;
     const chosen = byFamily.get(slug);
     if (chosen && (!hasVariantAffix(chosen) || hasVariantAffix(name))) continue;
     byFamily.set(slug, name);
+  }
+  // Weapons newer than the bundled game data.
+  for (const slug of families) {
+    if (byFamily.has(slug)) continue;
+    const name = getCachedRivenWeaponName(slug);
+    if (name && resolveRivenMarketSlug(name) === slug) byFamily.set(slug, name);
   }
   return [...byFamily.values()].sort((a, b) => a.localeCompare(b));
 }
@@ -231,11 +243,8 @@ function register(): void {
     return rivenFingerprint.decodeAllRivens(ctx.currentInventoryData);
   });
 
-  handleAuthorized(
-    RIVENS_GET_WEAPON_NAMES,
-    assertMainRendererSender,
-    (_event, rivenMarketOnly: unknown) =>
-      rivenMarketOnly === true ? rivenMarketWeaponNames() : rivenData.getAllRivenWeaponNames(),
+  handleAuthorized(RIVENS_GET_WEAPON_NAMES, assertMainRendererSender, () =>
+    rivenMarketWeaponNames(),
   );
 
   handleAuthorized(RIVENS_GET_STAT_OPTIONS, assertMainRendererSender, () =>
@@ -254,7 +263,7 @@ function register(): void {
     ) => {
       const weapon = toNonEmptyString(weaponName, 120);
       if (!weapon) return NO_AUCTIONS;
-      const slug = rivenData.getRivenFamilySlug(weapon);
+      const slug = resolveRivenMarketSlug(weapon);
       if (!slug) return NO_AUCTIONS;
 
       const posArr = stringArray(positiveWfmNames, MAX_AUCTION_STATS, 100);
@@ -377,7 +386,7 @@ function register(): void {
       const descriptionValue = auctionDescription(description);
       if (descriptionValue == null) return { ok: false, error: "Invalid description" };
 
-      const slug = rivenData.getRivenFamilySlug(weapon);
+      const slug = resolveRivenMarketSlug(weapon);
       if (!slug) return { ok: false, error: "Unknown weapon" };
 
       const attributes = stats.map((s) => {

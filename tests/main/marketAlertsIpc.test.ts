@@ -18,6 +18,7 @@ const h = vi.hoisted(() => ({
   getWeaponDisposition: vi.fn(),
   getRivenFamilySlug: vi.fn(),
   isRivenWeaponSlug: vi.fn(),
+  getCachedRivenWeaponName: vi.fn(),
   initMarketAlerts: vi.fn(),
   addInventoryListener: vi.fn(),
   lookupBySlug: vi.fn(),
@@ -78,7 +79,11 @@ vi.mock("../../services/rivenData", () => ({
 
 vi.mock("../../services/wfmCatalog", () => ({ lookupBySlug: h.lookupBySlug }));
 vi.mock("../../services/wfmSession", () => ({ getInGameName: vi.fn(() => null) }));
-vi.mock("../../services/wfmRivenItems", () => ({ isRivenWeaponSlug: h.isRivenWeaponSlug }));
+vi.mock("../../services/wfmRivenItems", () => ({
+  isRivenWeaponSlug: h.isRivenWeaponSlug,
+  getCachedRivenWeaponName: h.getCachedRivenWeaponName,
+  resolveRivenMarketSlug: h.getRivenFamilySlug,
+}));
 
 async function register(): Promise<void> {
   h.handlers.clear();
@@ -126,6 +131,7 @@ beforeEach(async () => {
   h.getWeaponDisposition.mockReset().mockReturnValue(1.0);
   h.getRivenFamilySlug.mockReset().mockReturnValue("rubico");
   h.isRivenWeaponSlug.mockReset().mockResolvedValue(true);
+  h.getCachedRivenWeaponName.mockReset().mockReturnValue(null);
   await register();
 });
 
@@ -174,6 +180,17 @@ describe("marketAlertsIpc save", () => {
     expect(result).toEqual({ ok: true, rule: { id: "rule-1" } });
     expect(h.saveMarketAlertRule).toHaveBeenCalledTimes(1);
     expect(h.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a weapon only warframe.market knows", async () => {
+    h.getWeaponDisposition.mockReturnValue(null);
+    h.getRivenFamilySlug.mockReturnValue("vondar");
+    h.getCachedRivenWeaponName.mockReturnValue("Vondar");
+
+    const result = await call(MARKET_ALERTS_SAVE, savePayload("Vondar"));
+
+    expect(result).toEqual({ ok: true, rule: { id: "rule-1" } });
+    expect(h.isRivenWeaponSlug).toHaveBeenCalledWith("vondar");
   });
 
   it("keeps rejecting a weapon the catalog cannot resolve", async () => {

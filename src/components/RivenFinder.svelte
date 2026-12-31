@@ -191,13 +191,14 @@
     return scored;
   });
 
-  onMount(async () => {
-    const [names, stats] = await Promise.all([
-      invoke("getRivenWeaponNames"),
-      invoke("getRivenStatOptions"),
-    ]);
-    weaponNames = names;
-    statOptions = stats;
+  onMount(() => {
+    // Separate calls: the weapon list can wait on warframe.market, the stats are local.
+    void invoke("getRivenWeaponNames").then((names) => {
+      weaponNames = names;
+    });
+    void invoke("getRivenStatOptions").then((stats) => {
+      statOptions = stats;
+    });
   });
 
   async function selectWeapon(name: string) {

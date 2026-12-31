@@ -69,6 +69,12 @@ describe("parseMarketAlertRule", () => {
     expect(result.ok).toBe(true);
   });
 
+  it("accepts the parenthesized slug WFM lists Dark Split-Sword under", () => {
+    const weaponUrlName = "dark_split_sword_(dual_swords)";
+    const result = parseMarketAlertRule(rivenRule({ riven: { weaponUrlName } }), "id");
+    expect(result.ok).toBe(true);
+  });
+
   it("rejects attributes outside the WFM vocabulary instead of passing them to a query", () => {
     const bad = parseMarketAlertRule(
       rivenRule({ riven: { requirePositive: ["critical chance"] } }),

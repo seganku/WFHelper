@@ -760,9 +760,11 @@ export function getAllRivenWeaponNames(): string[] {
 
 /** Resolves a WFM family slug back to a matching weapon name in that family. */
 export function getWeaponNameForFamilySlug(slug: string): string | null {
-  if (!/^[a-z0-9_]+$/.test(slug)) return null;
+  // WFM can append a weapon class: "dark_split_sword_(dual_swords)".
+  const family = slug.replace(/_\([a-z0-9_]+\)$/, "");
+  if (!/^[a-z0-9_]+$/.test(family)) return null;
   for (const name of getAllRivenWeaponNames()) {
-    if (getRivenFamilySlug(name) === slug) return name;
+    if (getRivenFamilySlug(name) === family) return name;
   }
   return null;
 }

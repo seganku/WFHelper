@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   families: null as ReadonlySet<string> | null,
+  names: {} as Record<string, string>,
+  slugs: {} as Record<string, string>,
 }));
 
 vi.mock("../../ipc/ipcSecurity", () => ({
@@ -19,9 +21,14 @@ vi.mock("../../services/rivenFingerprint", () => ({}));
 
 vi.mock("../../services/rivenBestAttributes", () => ({}));
 
-vi.mock("../../services/wfmRivenItems", () => ({
-  getRivenWeaponSlugs: async () => h.families,
-}));
+vi.mock("../../services/wfmRivenItems", async () => {
+  const rivenData = await import("../../services/rivenData");
+  return {
+    getRivenWeaponSlugs: async () => h.families,
+    getCachedRivenWeaponName: (slug: string) => h.names[slug] ?? null,
+    resolveRivenMarketSlug: (name: string) => h.slugs[name] ?? rivenData.getRivenFamilySlug(name),
+  };
+});
 
 import { rivenMarketWeaponNames } from "../../ipc/rivensIpc";
 import { getAllRivenWeaponNames, getRivenFamilySlug } from "../../services/rivenData";
@@ -34,6 +41,8 @@ const FAMILIES: ReadonlySet<string> = new Set(WFM.map((entry) => entry.slug));
 
 beforeEach(() => {
   h.families = FAMILIES;
+  h.names = {};
+  h.slugs = {};
 });
 
 describe("rivenMarketWeaponNames", () => {
@@ -66,6 +75,21 @@ describe("rivenMarketWeaponNames", () => {
     }
     expect(all.some((name) => name.includes("<ARCHWING>"))).toBe(true);
     expect(names.some((name) => name.includes("<ARCHWING>"))).toBe(false);
+  });
+
+  it("adds a listed weapon the bundled game data does not know", async () => {
+    h.families = new Set([...FAMILIES, "future_and_gun"]);
+    h.names = { future_and_gun: "Future & Gun" };
+
+    expect(getAllRivenWeaponNames()).not.toContain("Future & Gun");
+    expect(await rivenMarketWeaponNames()).toContain("Future & Gun");
+  });
+
+  it("offers Dark Split-Sword under the slug warframe.market keys it by", async () => {
+    h.slugs = { "Dark Split-Sword": "dark_split_sword_(dual_swords)" };
+
+    const names = await rivenMarketWeaponNames();
+    expect(names.filter((name) => name === "Dark Split-Sword")).toHaveLength(1);
   });
 
   it("keeps a family whose base weapon was never made", async () => {

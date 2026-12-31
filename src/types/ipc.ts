@@ -682,7 +682,7 @@ export interface IpcInvokeMap {
     return: RivenResult;
   };
   getRivenWeaponNames: {
-    args: [rivenMarketOnly?: boolean];
+    args: [];
     return: string[];
   };
   getRivenStatOptions: {

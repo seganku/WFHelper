@@ -25,10 +25,9 @@ vi.mock("../../services/rivenConstants", () => ({ isMultiplierTag: vi.fn() }));
 vi.mock("../../services/wfmRivenItems", () => ({
   getRivenWeaponSlugs: vi.fn(),
   getCachedRivenWeaponName: h.getCachedRivenWeaponName,
+  resolveRivenMarketSlug: (weapon: string) => (weapon === "Unknown" ? "" : "akarius"),
 }));
-vi.mock("../../services/rivenData", () => ({
-  getRivenFamilySlug: (weapon: string) => (weapon === "Unknown" ? "" : "akarius"),
-}));
+vi.mock("../../services/rivenData", () => ({}));
 vi.mock("../../services/wfmRivenSearch", () => ({ searchSimilarRivens: h.searchSimilarRivens }));
 
 async function search(weapon: string): Promise<unknown> {

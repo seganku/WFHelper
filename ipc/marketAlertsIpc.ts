@@ -9,7 +9,11 @@ import { withScope } from "../services/logger";
 import * as marketAlerts from "../services/marketAlerts";
 import * as rivenData from "../services/rivenData";
 import * as wfmCatalog from "../services/wfmCatalog";
-import { isRivenWeaponSlug } from "../services/wfmRivenItems";
+import {
+  getCachedRivenWeaponName,
+  isRivenWeaponSlug,
+  resolveRivenMarketSlug,
+} from "../services/wfmRivenItems";
 import * as wfmSession from "../services/wfmSession";
 import {
   MARKET_ALERTS_CHANGED,
@@ -42,9 +46,12 @@ const log = withScope("marketAlertsIpc");
 /** Resolves the editor's weapon display name into the stored WFM family slug.
  *  Joining by the catalog here keeps display names out of every rule. */
 function resolveWeaponSlug(weaponName: string): string | null {
-  if (rivenData.getWeaponDisposition(weaponName) === null) return null;
-  const slug = rivenData.getRivenFamilySlug(weaponName);
-  return slug || null;
+  const slug = resolveRivenMarketSlug(weaponName);
+  if (!slug) return null;
+  // warframe.market can list a weapon before the bundled game data knows it.
+  const known =
+    rivenData.getWeaponDisposition(weaponName) !== null || getCachedRivenWeaponName(slug) !== null;
+  return known ? slug : null;
 }
 
 async function saveFromPayload(payload: unknown): Promise<MarketAlertSaveResult> {

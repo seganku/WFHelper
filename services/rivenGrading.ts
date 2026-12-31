@@ -690,6 +690,8 @@ interface WfmContractGradeRequest {
 // A contract names its weapon by WFM family slug or title-cased slug ("Silva And Aegis").
 function resolveContractWeapon(name: string): string | null {
   if (rivenData.getWeaponDisposition(name) != null) return name;
+  const bySlug = rivenData.getWeaponNameForFamilySlug(name.trim().toLowerCase());
+  if (bySlug) return bySlug;
   const slug = normalizeWfmSlugKey(name);
   return slug ? rivenData.getWeaponNameForFamilySlug(slug) : null;
 }
