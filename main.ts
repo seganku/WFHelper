@@ -90,6 +90,7 @@ import * as rewardScanner from "./services/rewardScanner";
 import * as rewardOcrOnnx from "./services/rewardOcrOnnx";
 import * as autoUpdater from "./services/autoUpdater";
 import * as rivenBestAttributes from "./services/rivenBestAttributes";
+import * as rivenData from "./services/rivenData";
 import * as warframeStatus from "./services/warframeStatus";
 import {
   configureWarframeLifecycle,
@@ -592,6 +593,7 @@ function registerIpcHandlers(profileStage: ProfileStage): void {
 function rebuildGameData(source: string): void {
   const startedAt = performance.now();
   itemDb.buildDatabase();
+  rivenData.invalidateRivenData();
   // Relics and their reward names depend on both sources.
   relicService.invalidateRelicDatabase();
   relicRefresh.onGameDataRebuilt();

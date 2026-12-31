@@ -367,6 +367,7 @@ describe("rivenData", () => {
       expect(rivenData.resolveRivenType("Vulklok")).toContain("RifleRandomModRare");
       expect(rivenData.resolveRivenType("Sweeper")).toContain("ShotgunRandomModRare");
       expect(rivenData.resolveRivenType("Deconstructor")).toContain("MeleeWeaponRandomModRare");
+      expect(rivenData.resolveRivenType("Batoten")).toContain("MeleeWeaponRandomModRare");
       expect(rivenData.resolveRivenType("Burst Laser")).toContain("PistolRandomModRare");
       expect(rivenData.resolveRivenType("Prisma Burst Laser")).toContain("PistolRandomModRare");
     });
@@ -375,7 +376,6 @@ describe("rivenData", () => {
       expect(rivenData.resolveRivenType("Artemis Bow")).toBeNull(); // exalted
       expect(rivenData.resolveRivenType("Shadow Claws")).toBeNull(); // exalted
       expect(rivenData.resolveRivenType("Sirocco")).toBeNull(); // operator amp
-      expect(rivenData.resolveRivenType("Batoten")).toBeNull(); // hound weapon
     });
 
     it("treats a melee-holstered companion weapon as melee", () => {

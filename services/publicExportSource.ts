@@ -107,6 +107,9 @@ const KEPT_FIELDS = [
   "tradable",
   "vaulted",
   "productCategory",
+  "omegaAttenuation",
+  "holsterCategory",
+  "compatibilityTags",
   "parentName",
   "era",
   "category",
@@ -137,6 +140,12 @@ export interface DeRelicReward {
  */
 const RELIC_DATA_VERSION = 2;
 
+/**
+ * Forces a one-time re-fetch of ExportWeapons_en.json for caches written before
+ * riven fields (omegaAttenuation, holsterCategory, compatibilityTags) were kept.
+ */
+const WEAPON_DATA_VERSION = 1;
+
 /** A node the bundled region table lacks, named from DE's live export. */
 export interface LiveRegion {
   name: string;
@@ -155,6 +164,7 @@ interface CachePayload {
   index: Record<string, string>;
   exports: Partial<Record<OverlayKey, KeyedExport>>;
   relicDataVersion?: number;
+  weaponDataVersion?: number;
   imagesIndex?: string;
   images?: Record<string, string>;
   regionsIndex?: string;
@@ -180,6 +190,8 @@ const cache = createJsonCache<CachePayload>("public-export-cache.json", (raw) =>
     exports: parsed.exports,
     relicDataVersion:
       typeof parsed.relicDataVersion === "number" ? parsed.relicDataVersion : undefined,
+    weaponDataVersion:
+      typeof parsed.weaponDataVersion === "number" ? parsed.weaponDataVersion : undefined,
     imagesIndex: typeof parsed.imagesIndex === "string" ? parsed.imagesIndex : undefined,
     images: parsed.images && typeof parsed.images === "object" ? parsed.images : undefined,
     regionsIndex: typeof parsed.regionsIndex === "string" ? parsed.regionsIndex : undefined,
@@ -315,6 +327,10 @@ function staleRelicData(previous: CachePayload, keys: OverlayKey[]): boolean {
   return keys.includes("ExportRelics") && previous.relicDataVersion !== RELIC_DATA_VERSION;
 }
 
+function staleWeaponData(previous: CachePayload, keys: OverlayKey[]): boolean {
+  return keys.includes("ExportWeapons") && previous.weaponDataVersion !== WEAPON_DATA_VERSION;
+}
+
 /** DE's item exports carry no icon field - fill it from the image manifest. */
 function enrichIconsFromImages(
   exportMaps: Partial<Record<OverlayKey, KeyedExport>>,
@@ -437,7 +453,11 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
         const specs = MANIFESTS.filter((spec) => spec.file === file);
 
         const fileKeys = specs.flatMap((spec) => spec.keys);
-        if (previous?.index?.[file] === hashedName && !staleRelicData(previous, fileKeys)) {
+        if (
+          previous?.index?.[file] === hashedName &&
+          !staleRelicData(previous, fileKeys) &&
+          !staleWeaponData(previous, fileKeys)
+        ) {
           for (const key of fileKeys) {
             const kept = previous.exports?.[key];
             if (kept) nextExports[key] = kept;
@@ -494,6 +514,7 @@ export async function refreshOverlayFromDE(): Promise<{ changed: boolean }> {
           index: nextIndex,
           exports: nextExports,
           relicDataVersion: RELIC_DATA_VERSION,
+          weaponDataVersion: WEAPON_DATA_VERSION,
           imagesIndex: nextImagesIndex,
           images: nextImages,
           regionsIndex: regionRefresh.regionsIndex,

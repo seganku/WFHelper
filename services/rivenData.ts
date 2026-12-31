@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { readPepDict, readPepExport } from "./bundledGameData";
+import * as publicExportSource from "./publicExportSource";
 import { RIVEN_IPS_MULTIPLIER, RIVEN_IPS_TAGS } from "./rivenConstants";
 import { withScope } from "./logger";
 import { levenshteinDistance } from "./rewardScannerUtils";
@@ -168,9 +169,9 @@ const RIVEN_MODS_BY_CATEGORY: Record<string, string> = {
   DrifterMelee: MELEE_RIVEN_KEY,
 };
 
-/** DE's marker for a companion weapon, the only riven-capable group outside the
- * four main product categories. */
-const SENTINEL_WEAPON_TAG = "SENTINEL_WEAPON";
+/** DE's markers for companion weapons (sentinel + hound), the only riven-capable
+ *  group outside the main product categories. */
+const COMPANION_WEAPON_TAGS = new Set(["SENTINEL_WEAPON", "HOUND_WEAPON"]);
 
 // Companion weapons have NO stat pool of their own - the only randomized
 // sentinel entry is the VEILED `RawSentinelWeaponRandomMod`, which has no
@@ -275,7 +276,15 @@ function ensureBuilt(): void {
   try {
     /* eslint-disable @typescript-eslint/no-explicit-any -- untyped warframe-public-export-plus */
     const dict: Readonly<Record<string, string>> = readPepDict("en") || {};
-    const weapons = (readPepExport("ExportWeapons") || {}) as Record<string, Record<string, any>>;
+    const baseWeapons = (readPepExport("ExportWeapons") || {}) as Record<
+      string,
+      Record<string, any>
+    >;
+    const overlayWeapons = (publicExportSource.getOverlay()?.exports.ExportWeapons || {}) as Record<
+      string,
+      Record<string, any>
+    >;
+    const weapons = { ...overlayWeapons, ...baseWeapons };
     const baseUpgrades = (readPepExport("ExportUpgrades") || {}) as Record<
       string,
       Record<string, any>
@@ -378,6 +387,18 @@ function ensureBuilt(): void {
   }
 }
 
+/** Clears cached riven indexes so the next lookup rebuilds against refreshed exports. */
+export function invalidateRivenData(): void {
+  _built = false;
+  _weaponByNameLc.clear();
+  _weaponDisplayNames.clear();
+  _weaponDisplayNamesNormalized.clear();
+  _weaponByUniqueName.clear();
+  _rivenModByCompat.clear();
+  _rivenModByKey.clear();
+  _tagToDisplayName.clear();
+}
+
 /** Resolves a riven fingerprint compat path to a weapon display name. */
 export function getWeaponNameByUniqueName(uniqueName: string): string | null {
   ensureBuilt();
@@ -443,11 +464,9 @@ export function resolveRivenType(weaponName: string): string | null {
   const byCategory = RIVEN_MODS_BY_CATEGORY[cat];
   if (byCategory) return byCategory;
 
-  // Only companion weapons get the holster fallback. A leftover omegaAttenuation
-  // proves nothing - exalted, hound and Sirocco all carry one without rivens.
-  // The veiled mod is the real marker: RawSentinelWeaponRandomMod exists, and no
-  // veiled exalted/hound/amp riven does.
-  if (!info.compatibilityTags.includes(SENTINEL_WEAPON_TAG)) return null;
+  // Only companion weapons (sentinel + hound) get the holster fallback. A leftover
+  // omegaAttenuation proves nothing - exalted and Sirocco carry one without rivens.
+  if (!info.compatibilityTags.some((tag) => COMPANION_WEAPON_TAGS.has(tag))) return null;
 
   // Burst Laser and its Prime/Prisma variants carry no holsterCategory at all;
   // the class is still stated, in the path.
