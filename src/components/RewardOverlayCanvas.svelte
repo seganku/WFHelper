@@ -194,6 +194,8 @@
         style:width={`${previewWidth}px`}
         style:height={`${previewHeight}px`}
       >
+        <!-- Match the embedded overlay document's color-scheme so Chromium keeps
+             the iframe backdrop transparent under dark themes. -->
         <iframe
           bind:this={frame}
           data-reward-editor-frame
@@ -202,6 +204,7 @@
           sandbox="allow-scripts allow-same-origin"
           onload={configure}
           class="absolute left-0 top-0 origin-top-left border-0"
+          style:color-scheme="normal"
           style:width={`${canvas.width}px`}
           style:height={`${canvas.height}px`}
           style:transform={`scale(${scale})`}
