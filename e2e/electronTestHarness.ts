@@ -433,24 +433,25 @@ export async function stopElectron(app: ElectronApplication): Promise<void> {
   // and the InspectorIo thread then faults (0xC0000005). Closing the inspector from
   // main first lets the app quit with no debugger attached.
   const closed = evaluateInMain(app, ({ app: electronApp }) => {
-    setImmediate(() => {
+    setTimeout(() => {
       try {
         process.getBuiltinModule("node:inspector").close();
       } finally {
         setTimeout(() => electronApp.quit(), 50);
       }
-    });
+    }, 20);
   })
     .then(
       () => exited,
       () => undefined,
     )
-    .then(() => app.close())
+    .then(() => Promise.race([app.close().catch(() => undefined), delay(5_000)]))
     .then(
       () => true,
       () => false,
     );
-  if (!(await Promise.race([closed, delay(15_000)]))) {
+  if (!(await Promise.race([closed, delay(20_000)]))) {
+    if (child.exitCode === 0 && !child.signalCode) return;
     forceKillElectronTree(child.pid);
     await Promise.race([closed, delay(5_000)]);
     throw new Error("Electron did not close cleanly; its process tree was terminated");

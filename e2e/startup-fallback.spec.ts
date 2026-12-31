@@ -144,7 +144,16 @@ test.describe("Native main window startup fallbacks", () => {
     await evaluateInMain(app!, ({ BrowserWindow }) => {
       const state = (globalThis as typeof globalThis & { startupObservation: StartupObservation })
         .startupObservation;
-      BrowserWindow.fromId(state.windowId)!.close();
+      const win = BrowserWindow.fromId(state.windowId)!;
+      // Detach Playwright's Node inspector before closing, otherwise Node waits
+      // on "Waiting for the debugger to disconnect..." after will-quit finishes.
+      setTimeout(() => {
+        try {
+          globalThis.process.getBuiltinModule("node:inspector").close();
+        } finally {
+          setTimeout(() => win.close(), 50);
+        }
+      }, 20);
     });
     await expect.poll(() => process.exitCode, { timeout: 10_000 }).toBe(0);
     expect(await exited).toBe(0);
