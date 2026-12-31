@@ -231,6 +231,8 @@ let wfcdItemsByUniqueName: Record<string, ItemEntry> = {};
 let sentinelWeapons = new Map<string, string>();
 /** Maps resultType (the produced item's uniqueName) -> recipe data. */
 let recipesByResultType: Record<string, RecipeData> = {};
+/** Maps blueprint uniqueName -> its own recipe data (preserves alternate recipes for the same product). */
+let recipesByBlueprint: Record<string, RecipeData> = {};
 /** Maps blueprint uniqueName -> resultType it builds. */
 let resultTypeByBlueprint: Record<string, string> = {};
 /** Blueprints DE marks consumeOnUse=false: the copy survives its own build. */
@@ -862,17 +864,20 @@ function buildRecipeIndex(): void {
     if (!exportData || typeof exportData !== "object") return;
 
     recipesByResultType = {};
+    recipesByBlueprint = {};
     resultTypeByBlueprint = {};
     reusableBlueprints = new Set();
     marketCreditsByResultType = {};
     dojoResearchResultTypes = new Set();
+    const canonicalIsMarket = new Set<string>();
     let count = 0;
     for (const [recipeKey, item] of Object.entries(exportData) as [string, PepRecipeItem][]) {
       if (!item.resultType || !Array.isArray(item.ingredients)) continue;
       resultTypeByBlueprint[recipeKey] = item.resultType;
       if (item.consumeOnUse === false) reusableBlueprints.add(recipeKey);
       // DE's raw export has no market fields, so an overlay-only recipe cannot claim one.
-      if (baseRecipes?.[recipeKey] && item.excludeFromMarket !== true) {
+      const isMarketRecipe = Boolean(baseRecipes?.[recipeKey] && item.excludeFromMarket !== true);
+      if (isMarketRecipe) {
         const credits =
           typeof item.creditsCost === "number" && Number.isFinite(item.creditsCost)
             ? item.creditsCost
@@ -882,7 +887,7 @@ function buildRecipeIndex(): void {
           marketCreditsByResultType[item.resultType] = credits;
         }
       }
-      recipesByResultType[item.resultType] = {
+      const recipeData: RecipeData = {
         buildPrice: item.buildPrice || 0,
         buildTime: item.buildTime || 0,
         num: item.num || 1,
@@ -894,6 +899,15 @@ function buildRecipeIndex(): void {
           count: i.ItemCount || 1,
         })),
       };
+      recipesByBlueprint[recipeKey] = recipeData;
+      if (
+        !recipesByResultType[item.resultType] ||
+        isMarketRecipe ||
+        !canonicalIsMarket.has(item.resultType)
+      ) {
+        recipesByResultType[item.resultType] = recipeData;
+        if (isMarketRecipe) canonicalIsMarket.add(item.resultType);
+      }
       count++;
     }
 
@@ -1149,6 +1163,7 @@ export function buildDatabase(): void {
   wfcdItemsByUniqueName = {};
   sentinelWeapons = new Map();
   recipesByResultType = {};
+  recipesByBlueprint = {};
   resultTypeByBlueprint = {};
   reusableBlueprints = new Set();
   marketCreditsByResultType = {};
@@ -1422,6 +1437,11 @@ export function getRendererLookup(): Record<string, RendererItemEntry> {
       ...(item.maxRankStats ? { maxRankStats: item.maxRankStats } : {}),
       ...(item.compatName ? { compatName: item.compatName } : {}),
       ...(recipesByResultType[key] ? { recipe: recipesByResultType[key] } : {}),
+      ...(recipesByBlueprint[key] &&
+      resultTypeByBlueprint[key] &&
+      recipesByResultType[resultTypeByBlueprint[key]]?.blueprintUniqueName !== key
+        ? { blueprintRecipe: recipesByBlueprint[key] }
+        : {}),
       ...(reusableBlueprints.has(key) ? { reusableBlueprint: true } : {}),
       ...(resultTypeByBlueprint[key] && itemsByUniqueName[resultTypeByBlueprint[key]]
         ? { buildsProduct: resultTypeByBlueprint[key] }

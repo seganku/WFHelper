@@ -91,6 +91,16 @@ export function classifyForFoundry(
   if (PET_PART_PATH.test(joinedPath)) return "Companion";
 
   // Before the Warframe branch: Archwing suits live under /Powersuits/ as well.
+  // Some regular weapons (e.g. Corufell / Corufell Prime) sit under /Archwing/
+  // paths while carrying an explicit weapon productCategory like "Melee".
+  const hasExplicitWeaponSlot =
+    productCategory === "longguns" ||
+    productCategory === "pistols" ||
+    productCategory === "melee" ||
+    parentProductCategory === "longguns" ||
+    parentProductCategory === "pistols" ||
+    parentProductCategory === "melee";
+
   if (
     productCategory === "spacesuits" ||
     productCategory === "spaceguns" ||
@@ -100,7 +110,7 @@ export function classifyForFoundry(
     parentProductCategory === "spacemelee" ||
     category.startsWith("arch") ||
     parentCategory.startsWith("arch") ||
-    /\/(archwing|spacesuits|spaceguns|spacemelee)\//.test(joinedPath)
+    (!hasExplicitWeaponSlot && /\/(archwing|spacesuits|spaceguns|spacemelee)\//.test(joinedPath))
   )
     return "Archwing";
 
@@ -189,7 +199,8 @@ export function parseFoundry(
     productUniqueName: string | null;
     category: string;
   } {
-    const productUn = blueprintToProduct.get(blueprintItemType) ?? null;
+    const productUn =
+      itemDb[blueprintItemType]?.buildsProduct ?? blueprintToProduct.get(blueprintItemType) ?? null;
     const category = classifyForFoundry(productUn, blueprintItemType, itemDb);
     if (productUn) {
       const resolved = resolveItem(productUn, itemDb);
@@ -217,7 +228,11 @@ export function parseFoundry(
     productUn: string | null,
     blueprintUn: string,
   ): { ingredients: RecipeIngredient[]; buildPrice: number; buildTime: number } {
-    const src = (productUn && itemDb[productUn]?.recipe) || itemDb[blueprintUn]?.recipe || null;
+    const src =
+      itemDb[blueprintUn]?.blueprintRecipe ||
+      (productUn && itemDb[productUn]?.recipe) ||
+      itemDb[blueprintUn]?.recipe ||
+      null;
     if (!src) return { ingredients: [], buildPrice: 0, buildTime: 0 };
     return {
       ingredients: src.ingredients ?? [],
@@ -332,7 +347,10 @@ export function chainBuildableBlueprints(
       const sub = recipeByProduct.get(ing.uniqueName);
       if (!sub || sub.ingredients.length === 0) return false;
       if (stack.has(ing.uniqueName) || stack.size >= CHAIN_MAX_DEPTH) return false;
-      const perBuild = itemDb[ing.uniqueName]?.recipe?.num || 1;
+      const perBuild =
+        (sub.uniqueName && itemDb[sub.uniqueName]?.blueprintRecipe?.num) ||
+        itemDb[ing.uniqueName]?.recipe?.num ||
+        1;
       const builds = Math.ceil(deficit / perBuild);
       // A run burns its blueprint unless DE marks it consumeOnUse=false, so N runs
       // of one part need N owned copies. The row count is the copies in hand.
