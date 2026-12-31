@@ -2,6 +2,7 @@ import ctx from "./context";
 import * as tradeNotificationIpc from "./tradeNotificationIpc";
 import { sendDesktopNotificationRaw } from "./worldStateIpc";
 import { withScope } from "../services/logger";
+import { dispatch } from "../services/notificationChannels";
 import * as tradeTracker from "../services/tradeTracker";
 import * as tradeWfmMatcher from "../services/tradeWfmMatcher";
 import * as wfmSession from "../services/wfmSession";
@@ -39,9 +40,16 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
         tradeNotificationIpc.showTradeNotification(payload, status);
         return;
       }
-      if (!ctx.overlaySettings.tradeDesktopNotificationsEnabled) return;
-      const { title, body } = tradeNotificationText(status, payload);
-      sendDesktopNotificationRaw(title, body, "trade");
+      const { title, body } = tradeNotificationText(
+        status,
+        payload,
+        ctx.overlaySettings.tradeClosedListingSideEnabled,
+      );
+      dispatch({ source: "tradeToast", title, body }, () => {
+        if (ctx.overlaySettings.tradeDesktopNotificationsEnabled) {
+          sendDesktopNotificationRaw(title, body, "trade");
+        }
+      });
     };
 
     if (!ctx.overlaySettings.autoCloseWfmOrders || !wfmSession.getToken()) {

@@ -140,7 +140,15 @@ const TRADE_STATUS_TITLES: Record<TradeNotificationStatus, string> = {
   "price-low": "Below Listed Price",
 };
 
-export function tradeNotificationTitle(status: TradeNotificationStatus): string {
+export function tradeNotificationTitle(
+  status: TradeNotificationStatus,
+  type?: TradeMatchPayload["type"],
+  includeListingSide = false,
+): string {
+  if (status === "closed" && includeListingSide) {
+    if (type === "purchase") return "Buy Listing Closed";
+    if (type === "sale") return "Sell Listing Closed";
+  }
   return TRADE_STATUS_TITLES[status] ?? TRADE_STATUS_TITLES.detected;
 }
 

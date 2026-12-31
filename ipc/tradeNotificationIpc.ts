@@ -103,6 +103,7 @@ function _applyPosition(win: InstanceType<typeof BrowserWindow>): void {
 export interface TradeNotificationShowPayload {
   match: TradeMatchPayload;
   status: TradeNotificationStatus;
+  includeListingSide: boolean;
   rep: TradeRepOffer | null;
   timing: {
     visibleMs: number;
@@ -294,7 +295,11 @@ function _scheduleHide(win: InstanceType<typeof BrowserWindow>, delayMs: number)
 // channel hides the OS toast only: the trade window showed either way, so the
 // history entry is not the channel layer's to withhold.
 function _recordTradeHistory(pending: PendingTradeNotification): void {
-  const { title, body } = tradeNotificationText(pending.status, pending.match);
+  const { title, body } = tradeNotificationText(
+    pending.status,
+    pending.match,
+    ctx.overlaySettings.tradeClosedListingSideEnabled,
+  );
   let recorded = false;
   dispatch({ source: "tradeToast", title, body }, () => {
     if (!ctx.overlaySettings.tradeDesktopNotificationsEnabled) return;
@@ -323,6 +328,7 @@ function _displayNotification(
   const payload: TradeNotificationShowPayload = {
     match: localizedTradeMatch(pending.match),
     status: pending.status,
+    includeListingSide: ctx.overlaySettings.tradeClosedListingSideEnabled,
     rep,
     timing: {
       visibleMs: rep ? Math.max(configuredMs, REP_VISIBLE_MS) : configuredMs,

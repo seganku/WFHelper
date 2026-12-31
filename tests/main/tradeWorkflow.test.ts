@@ -12,6 +12,7 @@ const h = vi.hoisted(() => ({
   matchTradeToOrdersWithCoverage: vi.fn(),
   closeMatchedOrder: vi.fn(),
   getToken: vi.fn(),
+  dispatch: vi.fn(),
 }));
 
 vi.mock("electron", () => ({ app: { getPath: () => "D:/user-data" } }));
@@ -22,6 +23,10 @@ vi.mock("../../ipc/tradeNotificationIpc", () => ({
 
 vi.mock("../../ipc/worldStateIpc", () => ({
   sendDesktopNotificationRaw: h.sendDesktopNotification,
+}));
+
+vi.mock("../../services/notificationChannels", () => ({
+  dispatch: h.dispatch,
 }));
 
 vi.mock("../../services/tradeTracker", () => ({
@@ -57,11 +62,24 @@ const EVENT: TradeEvent = {
   ],
 };
 
+const MATCH = {
+  kind: "order",
+  orderId: "order-1",
+  itemName: "Ash Prime Chassis",
+  itemUrlName: "ash_prime_chassis",
+  itemThumb: null,
+  quantity: 1,
+  platinum: 45,
+  partner: "Buyer",
+  type: "sale",
+};
+
 async function setup(overrides: Record<string, unknown> = {}) {
   vi.resetModules();
   for (const mock of Object.values(h)) mock.mockReset();
   h.recordTradeFromLog.mockReturnValue(EVENT);
   h.getToken.mockReturnValue(null);
+  h.dispatch.mockImplementation((_payload: unknown, deliverNative: () => void) => deliverNative());
 
   const ctx = (await import("../../ipc/context")).default;
   ctx.mainWindow = null;
@@ -158,6 +176,63 @@ describe("trade workflow notification routing", () => {
       "2x Ash Prime Chassis 45p with Buyer",
       "trade",
     );
+  });
+
+  it.each([
+    ["sale", "Sell Listing Closed"],
+    ["purchase", "Buy Listing Closed"],
+  ] as const)(
+    "routes the closed %s listing side with the overlay disabled",
+    async (type, title) => {
+      const { workflow } = await setup({
+        tradeNotificationOverlayEnabled: false,
+        tradeDesktopNotificationsEnabled: true,
+        tradeClosedListingSideEnabled: true,
+        autoCloseWfmOrders: true,
+      });
+      h.getToken.mockReturnValue("token");
+      h.matchTradeToOrdersWithCoverage.mockResolvedValue({
+        matches: [{ ...MATCH, type }],
+        leftOpen: [],
+      });
+      h.closeMatchedOrder.mockResolvedValue(true);
+
+      workflow.handleConfirmedTrade({} as ParsedLogTrade);
+      await flushPromises();
+      await flushPromises();
+
+      expect(h.dispatch).toHaveBeenCalledWith(
+        { source: "tradeToast", title, body: "Ash Prime Chassis 45p with Buyer" },
+        expect.any(Function),
+      );
+      expect(h.sendDesktopNotification).toHaveBeenCalledWith(
+        title,
+        "Ash Prime Chassis 45p with Buyer",
+        "trade",
+      );
+    },
+  );
+
+  it("routes to webhooks with both the overlay and desktop notification disabled", async () => {
+    const { workflow } = await setup({
+      tradeNotificationOverlayEnabled: false,
+      tradeDesktopNotificationsEnabled: false,
+      tradeClosedListingSideEnabled: true,
+      autoCloseWfmOrders: true,
+    });
+    h.getToken.mockReturnValue("token");
+    h.matchTradeToOrdersWithCoverage.mockResolvedValue({ matches: [MATCH], leftOpen: [] });
+    h.closeMatchedOrder.mockResolvedValue(true);
+
+    workflow.handleConfirmedTrade({} as ParsedLogTrade);
+    await flushPromises();
+    await flushPromises();
+
+    expect(h.dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "tradeToast", title: "Sell Listing Closed" }),
+      expect.any(Function),
+    );
+    expect(h.sendDesktopNotification).not.toHaveBeenCalled();
   });
 
   it("carries the riven left open into the desktop notification", async () => {

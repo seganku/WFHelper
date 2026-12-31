@@ -302,6 +302,7 @@ export function createOverlaySettingsController(options: OverlaySettingsControll
         Number((defaults as Record<string, unknown>).tradeNotificationSeconds ?? 5),
       ),
       tradeDesktopNotificationsEnabled: booleanSetting("tradeDesktopNotificationsEnabled"),
+      tradeClosedListingSideEnabled: booleanSetting("tradeClosedListingSideEnabled"),
       windowsNotificationSeconds: normalizeNotificationSeconds(
         candidate.windowsNotificationSeconds,
         Number((defaults as Record<string, unknown>).windowsNotificationSeconds ?? 5),

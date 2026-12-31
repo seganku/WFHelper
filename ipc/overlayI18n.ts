@@ -106,6 +106,8 @@ const OVERLAY_MESSAGE_KEYS = [
   "overlay.trade.closingFailed",
   "overlay.trade.leftOpen",
   "overlay.trade.listingClosed",
+  "overlay.trade.buyListingClosed",
+  "overlay.trade.sellListingClosed",
   "overlay.trade.noListingMatched",
   "overlay.trade.priceLow",
   "overlay.trade.repAlready",

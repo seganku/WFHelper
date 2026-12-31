@@ -47,6 +47,24 @@ describe("Korean notification text", () => {
     });
   });
 
+  it("includes the listing side only for closed sales and purchases when enabled", () => {
+    expect(tradeNotificationText("closed", SALE, true).title).toBe("Sell Listing Closed");
+    expect(tradeNotificationText("closed", { ...SALE, type: "purchase" }, true).title).toBe(
+      "Buy Listing Closed",
+    );
+    expect(tradeNotificationText("closed", { ...SALE, type: "trade" }, true).title).toBe(
+      "Listing Closed",
+    );
+    expect(tradeNotificationText("close-failed", SALE, true).title).toBe("Closing Failed");
+    expect(tradeNotificationText("closed", SALE, false).title).toBe("Listing Closed");
+
+    setOverlayLocale("ko");
+    expect(tradeNotificationText("closed", SALE, true).title).toBe("판매 등록 마감됨");
+    expect(tradeNotificationText("closed", { ...SALE, type: "purchase" }, true).title).toBe(
+      "구매 등록 마감됨",
+    );
+  });
+
   it("adds the riven left open to the desktop text, in English and in Korean", () => {
     const open = { ...SALE, leftOpen: ["Rubico Visio-Critatis"] };
     expect(tradeNotificationText("closed", open).body).toBe(

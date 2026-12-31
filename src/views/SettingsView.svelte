@@ -346,6 +346,7 @@
     "tradeRepHotkey",
     "tradeNotificationSeconds",
     "tradeDesktopNotificationsEnabled",
+    "tradeClosedListingSideEnabled",
     "windowsNotificationSeconds",
     "marketAlertClickAction",
     "tradeNotificationOverlayEnabled",
@@ -1276,6 +1277,17 @@
                 <input
                   type="checkbox"
                   bind:checked={form.tradeDesktopNotificationsEnabled}
+                  on:change={autoSave}
+                />
+              </SettingsRow>
+
+              <SettingsRow
+                label={$tr("settings.tradeClosedListingSide")}
+                dataSetting="trade-closed-listing-side"
+              >
+                <input
+                  type="checkbox"
+                  bind:checked={form.tradeClosedListingSideEnabled}
                   on:change={autoSave}
                 />
               </SettingsRow>

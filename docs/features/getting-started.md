@@ -67,6 +67,8 @@ The preview uses the reward window's size. In the game, the window grows to fit 
 
 Use **Settings > Appearance > Overlays > Overlay opacity** to make overlay backgrounds more or less see-through while the text stays visible. Expand **Customize each overlay** to set separate values for rewards, the relic planner, each Riven panel, the arbitration summary, and trade notifications. Reset a single value to make it follow the shared opacity again. Custom CSS only changes the main app, not the overlay windows.
 
+In **Settings > Notifications > Trades**, enable **Include Buy or Sell in closed listing notifications** to distinguish closed buy and sell listings in trade popups, desktop notifications, notification history, and webhooks.
+
 ## Linux setup
 
 WFHelper finds the game's log whether Warframe runs through Steam with Proton, Heroic, Lutris, Bottles or Wine. On Steam, add `PROTON_LOG=1 %command%` to Warframe's **Properties > Launch Options** for faster detection of overlay events, then restart the game. The setup wizard also provides this string to copy.

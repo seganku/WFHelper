@@ -27,11 +27,17 @@ export function localizedTradeMatch<T extends TradeMatchPayload>(match: T): T {
 export function tradeNotificationText(
   status: TradeNotificationStatus,
   match: TradeMatchPayload,
+  includeListingSide = false,
 ): { title: string; body: string } {
-  const title = tradeNotificationTitle(status);
+  const title = tradeNotificationTitle(status, match.type, includeListingSide);
   if (!isKoreanUi()) return { title, body: tradeNotificationBody(match) };
 
-  const key = STATUS_KEYS[status];
+  const key =
+    status === "closed" && includeListingSide && match.type === "sale"
+      ? "overlay.trade.sellListingClosed"
+      : status === "closed" && includeListingSide && match.type === "purchase"
+        ? "overlay.trade.buyListingClosed"
+        : STATUS_KEYS[status];
   const quantity = match.quantity > 1 ? `${match.quantity}× ` : "";
   const priced = (match.type === "sale" || match.type === "purchase") && match.platinum > 0;
   const platinum = priced ? ` ${match.platinum}p` : "";

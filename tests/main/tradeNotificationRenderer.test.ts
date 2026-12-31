@@ -62,6 +62,24 @@ it("preserves all editable trade leaves through payload and locale refreshes", a
     },
   });
   await Promise.resolve();
+  for (const [status, type, enabled, key] of [
+    ["closed", "sale", true, "overlay.trade.sellListingClosed"],
+    ["closed", "purchase", true, "overlay.trade.buyListingClosed"],
+    ["closed", "trade", true, "overlay.trade.listingClosed"],
+    ["closed", "sale", false, "overlay.trade.listingClosed"],
+    ["close-failed", "sale", true, "overlay.trade.closingFailed"],
+  ] as const) {
+    show({
+      status,
+      includeListingSide: enabled,
+      match: { type, quantity: 1, platinum: 45, itemName: "Ash Prime Neuroptics" },
+      timing: { visibleMs: 5000, fadeMs: 400 },
+    });
+    expect(get("trade-label").textContent).toBe(key);
+    repaint();
+    expect(get("trade-label").textContent).toBe(key);
+  }
+
   for (const [type, quantity, amount] of [
     ["sale", 2, "+45"],
     ["purchase", 1, "−45"],

@@ -229,6 +229,20 @@ describe("overlay settings controller", () => {
     expect(normalized.autoCloseWfmOrders).toBe(false);
   });
 
+  it("defaults the closed-listing side to off and preserves its setting", () => {
+    const { controller } = buildController();
+
+    expect(controller.normalizeOverlaySettings({}).tradeClosedListingSideEnabled).toBe(false);
+    expect(
+      controller.normalizeOverlaySettings({ tradeClosedListingSideEnabled: true })
+        .tradeClosedListingSideEnabled,
+    ).toBe(true);
+    expect(
+      controller.normalizeOverlaySettings({ tradeClosedListingSideEnabled: false })
+        .tradeClosedListingSideEnabled,
+    ).toBe(false);
+  });
+
   it("keeps WFM presence automation off by default and snaps the hold duration", () => {
     const { controller } = buildController();
 

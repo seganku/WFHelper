@@ -75,11 +75,17 @@
     }
 
     const status = STATUS_KEYS[payload.status] ? payload.status : "detected";
-    tradeLabel.textContent = t(STATUS_KEYS[status], { listed: match.listedPlatinum });
-    tradeLabel.className = status === "closed" ? "closed" : "unmatched";
-
     const isSale = match.type === "sale";
     const isPurchase = match.type === "purchase";
+    const statusKey =
+      status === "closed" && payload.includeListingSide && (isSale || isPurchase)
+        ? isSale
+          ? "overlay.trade.sellListingClosed"
+          : "overlay.trade.buyListingClosed"
+        : STATUS_KEYS[status];
+    tradeLabel.textContent = t(statusKey, { listed: match.listedPlatinum });
+    tradeLabel.className = status === "closed" ? "closed" : "unmatched";
+
     tradeBadge.textContent = isSale
       ? t("stats.filterSale")
       : isPurchase

@@ -592,6 +592,35 @@ describe("trade notification history", () => {
     ]);
   });
 
+  it.each([
+    ["sale", "Sell Listing Closed"],
+    ["purchase", "Buy Listing Closed"],
+  ] as const)(
+    "routes and displays the closed %s listing side when enabled",
+    async (type, title) => {
+      const { notifications } = await setup({
+        tradeDesktopNotificationsEnabled: true,
+        tradeClosedListingSideEnabled: true,
+      });
+
+      notifications.showTradeNotification({ ...sale("Buyer"), type }, "closed");
+      h.windows[0].finishLoad();
+
+      expect(h.dispatched).toEqual([
+        { source: "tradeToast", title, body: "Ash Prime Chassis 45p with Buyer" },
+      ]);
+      expect(h.sendDesktopNotification).toHaveBeenCalledWith(
+        title,
+        "Ash Prime Chassis 45p with Buyer",
+        "trade",
+      );
+      expect(h.windows[0].sent.at(-1)).toMatchObject({
+        channel: "trade-notification-show",
+        payload: { includeListingSide: true },
+      });
+    },
+  );
+
   it("does not record a toast that was invalidated before the renderer was ready", async () => {
     const { notifications } = await setup();
 
