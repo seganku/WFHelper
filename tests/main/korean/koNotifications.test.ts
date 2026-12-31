@@ -76,6 +76,22 @@ describe("Korean notification text", () => {
     const unknown = { ...SALE, itemName: "Not An Item" };
     expect(localizedTradeMatch(unknown)).toBe(unknown);
   });
+
+  it("localizes each item in a multi-item trade", () => {
+    const multi: TradeMatchPayload = {
+      ...SALE,
+      itemName: "Titania Prime Blueprint, 2x Lith C15 Relic",
+      items: [
+        { name: "Titania Prime Blueprint", quantity: 1 },
+        { name: "Lith C15 Relic", quantity: 2 },
+      ],
+    };
+    expect(localizedTradeMatch(multi).itemName).toBe("티타니아 프라임 설계도, 2x 리스 C15 성유물");
+    setOverlayLocale("ko");
+    expect(tradeNotificationText("closed", multi).body).toBe(
+      "티타니아 프라임 설계도, 2x 리스 C15 성유물 10p · Buyer",
+    );
+  });
 });
 
 describe("relic names in trade toasts and notifications", () => {

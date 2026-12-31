@@ -31,8 +31,12 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
       match?: TradeMatchPayload | null,
       leftOpen: string[] = [],
     ) => {
+      const tradeSummary = summarizeTrade(event);
       const payload = {
-        ...(match ?? summarizeTrade(event)),
+        ...(match ?? tradeSummary),
+        ...(tradeSummary.items
+          ? { itemName: tradeSummary.itemName, quantity: 1, items: tradeSummary.items }
+          : {}),
         ...(leftOpen.length > 0 ? { leftOpen } : {}),
       };
       if (isTradeNotificationOverlayEnabled(ctx.overlaySettings)) {
@@ -44,15 +48,28 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
       sendDesktopNotificationRaw(title, body, "trade");
     };
 
-    if (!ctx.overlaySettings.autoCloseWfmOrders || !wfmSession.getToken()) {
-      notify("detected");
+    const wfmOnly = ctx.overlaySettings.tradeNotificationsWfmOnly;
+    const autoClose = ctx.overlaySettings.autoCloseWfmOrders;
+    if ((!autoClose && !wfmOnly) || !wfmSession.getToken()) {
+      if (!wfmOnly) notify("detected");
+      else log.info("[Trade] WFM-only notification skipped: not signed in");
       return;
     }
 
     try {
-      const { matches, leftOpen } = await tradeWfmMatcher.matchTradeToOrdersWithCoverage(trade);
+      const { matches, priceOnly, leftOpen } =
+        await tradeWfmMatcher.matchTradeToOrdersWithCoverage(trade);
+      if (wfmOnly && matches.length === 0 && priceOnly.length === 0) return;
+      if (!autoClose) {
+        notify(
+          "detected",
+          summarizeMatches([...matches, ...priceOnly], event.platChange),
+          leftOpen,
+        );
+        return;
+      }
       if (matches.length === 0) {
-        notify("no-match", null, leftOpen);
+        notify(wfmOnly && priceOnly.length > 0 ? "detected" : "no-match", null, leftOpen);
         return;
       }
 
@@ -76,10 +93,8 @@ export function handleConfirmedTrade(trade: ParsedLogTrade): void {
 
       notify("closed", summarizeMatches(closed, event.platChange), leftOpen);
     } catch (err) {
-      // Not "no-match": nothing was compared, so the rep offer must not treat
-      // this as proof the trade went through warframe.market.
-      log.warn("[Trade] Auto-close error:", String(err));
-      notify("match-failed");
+      log.warn("[Trade] Listing lookup or auto-close error:", String(err));
+      if (!wfmOnly) notify("match-failed");
     }
   })();
 }

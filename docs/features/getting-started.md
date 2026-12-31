@@ -67,6 +67,10 @@ The preview uses the reward window's size. In the game, the window grows to fit 
 
 Use **Settings > Appearance > Overlays > Overlay opacity** to make overlay backgrounds more or less see-through while the text stays visible. Expand **Customize each overlay** to set separate values for rewards, the relic planner, each Riven panel, the arbitration summary, and trade notifications. Reset a single value to make it follow the shared opacity again. Custom CSS only changes the main app, not the overlay windows.
 
+After a trade, the trade popup lists the traded items. With automatic warframe.market order closing enabled, complete sets are matched to set listings before individual items are matched to their listings. If the reputation hotkey is enabled, you can use it after a completed trade even when no listing matched.
+
+In **Settings > Notifications > Trades**, enable **Only notify for matched warframe.market listings** to suppress trade popups and desktop notifications unless a trade matches one of your own listings. This also applies when automatic order closing is off. You must be signed in to warframe.market; trades cannot be verified while signed out or when the lookup fails. Trade history is still recorded.
+
 ## Linux setup
 
 WFHelper finds the game's log whether Warframe runs through Steam with Proton, Heroic, Lutris, Bottles or Wine. On Steam, add `PROTON_LOG=1 %command%` to Warframe's **Properties > Launch Options** for faster detection of overlay events, then restart the game. The setup wizard also provides this string to copy.

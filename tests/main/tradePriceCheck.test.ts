@@ -45,6 +45,7 @@ vi.mock("../../services/wfmContracts", () => ({
   },
 }));
 vi.mock("../../services/wfmCatalog", () => ({
+  isLoaded: () => true,
   lookupByName: () => null,
   lookupItemDetails: async () => null,
   resolveSetMembership: async () => null,

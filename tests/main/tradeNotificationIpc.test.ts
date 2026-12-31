@@ -132,8 +132,8 @@ const SECOND: DisplayStub = {
   bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
   workArea: { x: 1920, y: 0, width: 2560, height: 1400 },
 };
-// The toast window: 370x120 at the toast's 1.5 zoom.
-const TOAST = { width: 555, height: 180 };
+// The toast window: 370x320 at the toast's 1.5 zoom.
+const TOAST = { width: 555, height: 480 };
 
 // Native Wayland keeps the toast mapped while it is logically hidden.
 vi.mock("../../ipc/overlay/keepMapped", () => ({
@@ -701,9 +701,7 @@ describe("trade notification reputation lifecycle", () => {
     });
   });
 
-  // Auto-close off or signed out: nothing ever asked warframe.market about this
-  // trade, so there is no reason to believe it happened there.
-  it("leaves a purchase unarmed when the orders were never checked", async () => {
+  it("arms a completed trade even when orders were never checked", async () => {
     const { notifications } = await setup();
 
     notifications.showTradeNotification(purchase("Seller"), "detected");
@@ -712,9 +710,24 @@ describe("trade notification reputation lifecycle", () => {
 
     expect(win.sent.at(-1)).toMatchObject({
       channel: "trade-notification-show",
-      payload: { rep: null },
+      payload: { rep: { partner: "Seller", hotkey: "F9" } },
     });
-    expect(h.hotkeys.size).toBe(0);
+    expect(h.hotkeys.has("F9")).toBe(true);
+  });
+
+  it("arms and sends rep for a sale without a matching listing", async () => {
+    const { notifications } = await setup();
+    h.sendPlusRep.mockResolvedValueOnce("sent");
+    notifications.showTradeNotification({ ...sale("Buyer"), orderId: "" }, "no-match");
+    const win = h.windows[0];
+    win.finishLoad();
+
+    expect(win.sent.at(-1)).toMatchObject({
+      payload: { rep: { partner: "Buyer", hotkey: "F9" } },
+    });
+    h.hotkeys.get("F9")?.();
+    await flushPromises();
+    expect(h.sendPlusRep).toHaveBeenCalledWith("Buyer");
   });
 
   it("publishes a refusal the profile lookup could not confirm", async () => {
@@ -761,7 +774,7 @@ describe("trade notification reputation lifecycle", () => {
     );
   });
 
-  it("does not let an old result alter a replacement non-offer toast", async () => {
+  it("does not let an old result alter a replacement toast", async () => {
     let resolveFirst: (result: "sent") => void = () => {};
     const { notifications } = await setup();
     h.sendPlusRep.mockImplementationOnce(

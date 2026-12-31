@@ -4,6 +4,7 @@
 import { mainMessage, overlayMessages } from "../../ipc/overlayI18n";
 import { tradeNotificationBody, tradeNotificationTitle } from "../../config/shared/notifications";
 import type { TradeMatchPayload, TradeNotificationStatus } from "../../config/shared/tradeMatch";
+import { formatTradeItems } from "../../config/shared/tradeMatch";
 import { localizedTradeItemName } from "./koTrade";
 
 // A status without a Korean title keeps the English one.
@@ -20,6 +21,10 @@ function isKoreanUi(): boolean {
 }
 
 export function localizedTradeMatch<T extends TradeMatchPayload>(match: T): T {
+  if (match.items?.length) {
+    const items = match.items.map((item) => ({ ...item, name: localizedTradeItemName(item.name) }));
+    return { ...match, items, itemName: formatTradeItems(items) };
+  }
   const itemName = localizedTradeItemName(match.itemName);
   return itemName === match.itemName ? match : { ...match, itemName };
 }
@@ -41,7 +46,7 @@ export function tradeNotificationText(
     : "";
   return {
     title: key ? mainMessage(key, title) : title,
-    body: `${quantity}${localizedTradeItemName(match.itemName)}${platinum}${partner}${leftOpen}`,
+    body: `${quantity}${localizedTradeMatch(match).itemName}${platinum}${partner}${leftOpen}`,
   };
 }
 

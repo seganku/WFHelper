@@ -30,6 +30,7 @@ vi.mock("../../services/wfmOrders", () => ({
   closeOrder: h.closeOrder,
 }));
 vi.mock("../../services/wfmCatalog", () => ({
+  isLoaded: () => true,
   lookupByName: () => null,
   lookupItemDetails: async () => null,
   resolveSetMembership: async () => ({ kind: "not-set" }),

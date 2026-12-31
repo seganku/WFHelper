@@ -122,6 +122,14 @@ export async function matchTradeToOrdersWithCoverage(
 
   cleanupRecentlyClosed();
 
+  if (relevantItems.length > 1 && !wfmCatalog.isLoaded()) {
+    try {
+      await wfmCatalog.ensureLoaded();
+    } catch (err) {
+      log.warn("[Matcher] Could not load the item catalog for set matching:", String(err));
+    }
+  }
+
   const matches: WfmTradeMatch[] = [];
   const usedOrderIds = new Set<string>();
   const preparedItems: PreparedTradeItem[] = relevantItems.map((item) => {
