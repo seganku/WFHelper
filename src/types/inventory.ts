@@ -77,6 +77,8 @@ export interface ItemDbEntry {
   masterable?: boolean;
   ducats?: number | null;
   recipe?: RecipeData;
+  /** For alternate blueprints when another recipe owns the product's canonical `recipe`. */
+  blueprintRecipe?: RecipeData;
   buildsProduct?: string;
   /** Building it does not consume the owned copy. */
   reusableBlueprint?: boolean;

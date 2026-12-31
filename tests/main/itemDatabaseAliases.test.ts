@@ -310,6 +310,27 @@ describe("itemDatabase sentinel weapon vaulting", () => {
     expect(shade?.vaulted).toBe(true);
     expect(burstLaser?.vaulted).toBe(true);
   });
+
+  it("prefers the market blueprint for Dragon Nikana and preserves the alternate recipe", () => {
+    const dragonNikana = "/Lotus/Weapons/Tenno/Melee/Swords/KatanaAndWakizashi/LowKatana";
+    const convertBp = "/Lotus/Types/Recipes/Weapons/ConvertKatanaBlueprint";
+    const legacyBp = "/Lotus/Types/Recipes/Weapons/LowKatanaBlueprint";
+    const nikana = "/Lotus/Weapons/Tenno/Melee/Swords/KatanaAndWakizashi/Katana";
+    const lookup = itemDb.getRendererLookup();
+
+    expect(lookup[dragonNikana]?.recipe?.blueprintUniqueName).toBe(convertBp);
+    expect(lookup[dragonNikana]?.recipe?.ingredients.some((i) => i.uniqueName === nikana)).toBe(
+      true,
+    );
+    expect(lookup[convertBp]?.buildsProduct).toBe(dragonNikana);
+    expect(lookup[convertBp]?.recipe).toBeUndefined();
+    expect(lookup[convertBp]?.blueprintRecipe).toBeUndefined();
+
+    expect(lookup[legacyBp]?.buildsProduct).toBe(dragonNikana);
+    expect(lookup[legacyBp]?.recipe).toBeUndefined();
+    expect(lookup[legacyBp]?.blueprintRecipe?.blueprintUniqueName).toBe(legacyBp);
+    expect(lookup[legacyBp]?.blueprintRecipe?.ingredients.length).toBeGreaterThan(0);
+  });
 });
 
 describe("itemDatabase fallback name provenance", () => {
