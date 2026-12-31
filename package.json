@@ -136,7 +136,7 @@
     "onnxruntime-node": "^1.24.3",
     "sharp": "^0.35.5",
     "warframe-public-export-plus": "^0.6.14",
-    "ws": "^8.23.1"
+    "ws": "^8.23.2"
   },
   "optionalDependencies": {
     "@img/sharp-libvips-linux-x64": "1.3.4",

@@ -12,8 +12,8 @@ minimumReleaseAgeExclude:
   - "@wfcd/items@1.1276.6"
 
 overrides:
-  # electron-updater pins ^4.1.0; 4.3.2 closes the merge-key CPU advisory.
-  js-yaml: "^4.3.2"
+  # electron-updater pins ^4.1.0; 4.3.3 closes the resource consumption advisories.
+  js-yaml: "^4.3.3"
   # 0.6.1 closes the declared-uncompressed-size DoS (GHSA-7q85-xj36-vmfc).
   adm-zip: ^0.6.1
   esbuild: ^0.28.1
