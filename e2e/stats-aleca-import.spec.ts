@@ -11,9 +11,16 @@ import {
 } from "./electronTestHarness";
 
 // Rows must land inside the default year-to-date window whatever day CI runs on,
-// so they sit two days back but never before the second of January.
+// including January 1 (when Jan 2 would be in the future).
 const NOW = new Date();
-const BASE = Math.max(NOW.getTime() - 2 * 86_400_000, new Date(NOW.getFullYear(), 0, 2).getTime());
+const YEAR = NOW.getFullYear();
+const YEAR_FLOOR = Math.max(Date.UTC(YEAR, 0, 1), new Date(YEAR, 0, 1).getTime());
+const BASE = Math.min(
+  NOW.getTime() - 10 * 60_000,
+  Math.max(NOW.getTime() - 2 * 86_400_000, YEAR_FLOOR),
+);
+// importHistory skips today's date, so the stats snapshot sits two days back even on Jan 1.
+const STATS_AT = new Date(NOW.getTime() - 2 * 86_400_000).toISOString();
 const SOLD_AT = new Date(BASE).toISOString();
 const SWAPPED_AT = new Date(BASE + 60_000).toISOString();
 const BOUGHT_AT = new Date(BASE + 120_000).toISOString();
@@ -63,7 +70,7 @@ const LEGACY_ROWS = [
 // A fresh AlecaFrame export: one new purchase on top of the two trades above.
 const EXPORT = {
   generalDataPoints: [
-    { ts: SOLD_AT, plat: 100, credits: 0, endo: 0, ducats: 0, aya: 0, vitus: 0, trades: 3 },
+    { ts: STATS_AT, plat: 100, credits: 0, endo: 0, ducats: 0, aya: 0, vitus: 0, trades: 3 },
   ],
   trades: [
     {

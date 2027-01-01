@@ -13,11 +13,12 @@ import {
 } from "./electronTestHarness";
 
 // Rows must land inside the default year-to-date window whatever day CI runs on,
-// so they sit two days back but never before the second of January.
+// including January 1 (when Jan 2 would be in the future).
 const NOW = new Date();
 const YEAR = NOW.getFullYear();
+const YEAR_FLOOR = Math.max(Date.UTC(YEAR, 0, 1), new Date(YEAR, 0, 1).getTime());
 const SEEDED_AT = new Date(
-  Math.max(NOW.getTime() - 2 * 86_400_000, new Date(YEAR, 0, 2).getTime()),
+  Math.min(NOW.getTime() - 10 * 60_000, Math.max(NOW.getTime() - 2 * 86_400_000, YEAR_FLOOR)),
 ).toISOString();
 
 const LEDGER_ROWS = [

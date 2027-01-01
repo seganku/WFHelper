@@ -31,12 +31,11 @@ function trade(id: string, date: string, partner: string) {
 }
 
 function liveTrades(): unknown[] {
-  const year = new Date().getFullYear();
-  return Array.from({ length: LIVE_ROWS }, (_, index) => {
-    const minute = String(index % 60).padStart(2, "0");
-    const hour = String(Math.floor(index / 60)).padStart(2, "0");
-    return trade(`live-${index}`, `${year}-01-02T${hour}:${minute}:00.000Z`, "LivePartner");
-  });
+  const year = new Date().getUTCFullYear();
+  const start = Date.UTC(year, 0, 1, 0, 0, 0, 0);
+  return Array.from({ length: LIVE_ROWS }, (_, index) =>
+    trade(`live-${index}`, new Date(start + index).toISOString(), "LivePartner"),
+  );
 }
 
 test.describe("Stats trade list", () => {

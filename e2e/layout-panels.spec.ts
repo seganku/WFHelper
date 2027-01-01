@@ -66,9 +66,14 @@ const TOP_TRADED: TopTradedDoc = {
   byValue: [],
 };
 
+const NOW = Date.now();
+const YEAR = new Date(NOW).getFullYear();
+const YEAR_FLOOR = Math.max(Date.UTC(YEAR, 0, 1), new Date(YEAR, 0, 1).getTime());
+const LEDGER_BASE = Math.min(NOW - 20 * 60_000, Math.max(NOW - 2 * 86_400_000, YEAR_FLOOR));
+
 const LEDGER: TradeEvent[] = Array.from({ length: 12 }, (_, index) => ({
   id: `layout-${index}`,
-  date: `2026-09-${String(index + 10)}T20:48:00.000Z`,
+  date: new Date(LEDGER_BASE + index * 60_000).toISOString(),
   type: "sale",
   platChange: 200,
   items: [
