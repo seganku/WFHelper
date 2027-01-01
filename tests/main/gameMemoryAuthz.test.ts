@@ -4,6 +4,7 @@ import {
   bestAuthz,
   createAuthzCollector,
   createAuthzScanDiagnostics,
+  isWarframeComm,
   parseAuthzAt,
   parseLoginResponseAt,
   scanBufferForAuthz,
@@ -384,4 +385,16 @@ it("skips process enumeration and reads when game memory is disabled", async () 
     vi.doUnmock("../../services/win32Process");
     vi.unstubAllEnvs();
   }
+});
+
+describe("isWarframeComm", () => {
+  it("matches the truncated Proton game process name", () => {
+    expect(isWarframeComm("Warframe.x64.ex\n")).toBe(true);
+  });
+
+  it("rejects other processes that merely contain warframe", () => {
+    expect(isWarframeComm("warframe-unfocu")).toBe(false);
+    expect(isWarframeComm("WarframeLaunche")).toBe(false);
+    expect(isWarframeComm("python3")).toBe(false);
+  });
 });

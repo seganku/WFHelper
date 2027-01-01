@@ -15,6 +15,7 @@ function fakeProc() {
   vi.spyOn(fs, "readdirSync").mockReturnValue(["1", "4242", "self"] as never);
   vi.spyOn(fs, "readFileSync").mockImplementation(((path: string) => {
     if (path === "/proc/4242/comm") return "Warframe.x64.exe\n";
+    if (path === "/proc/4242/statm") return "900000 300000 1000 1 0 500000 0\n";
     throw new Error(`ENOENT ${path}`);
   }) as never);
   vi.spyOn(fs.promises, "readFile").mockImplementation((async (path: string) => {

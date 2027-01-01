@@ -353,6 +353,12 @@ function* scannableRegions(lines: string[], widen: boolean): Generator<Scannable
   }
 }
 
+// comm is capped at 15 chars, so Warframe.x64.exe reads "Warframe.x64.ex". Matching
+// on "warframe" alone once picked a script whose comm was "warframe-unfocu".
+export function isWarframeComm(comm: string): boolean {
+  return comm.trim().toLowerCase().startsWith("warframe.x64");
+}
+
 function findWarframePid(): number | null {
   let entries: string[];
   try {
@@ -360,18 +366,24 @@ function findWarframePid(): number | null {
   } catch {
     return null;
   }
+  let best: number | null = null;
+  let bestPages = 0;
   for (const e of entries) {
     if (!/^\d+$/.test(e)) continue;
     try {
-      // comm truncates to 15 chars, but still contains "warframe".
-      if (fs.readFileSync(`/proc/${e}/comm`, "utf8").toLowerCase().includes("warframe")) {
-        return Number(e);
+      if (!isWarframeComm(fs.readFileSync(`/proc/${e}/comm`, "utf8"))) continue;
+      // A zombie Warframe.x64.ex stays in /proc beside the live game with 0 resident
+      // pages. Taking the largest set also avoids the launcher's -applet: copy.
+      const pages = Number(fs.readFileSync(`/proc/${e}/statm`, "utf8").split(" ")[1]) || 0;
+      if (pages > bestPages) {
+        best = Number(e);
+        bestPages = pages;
       }
     } catch {
       // process exited between readdir and read
     }
   }
-  return null;
+  return best;
 }
 
 interface AuthzResult {
